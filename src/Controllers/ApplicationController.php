@@ -13,11 +13,12 @@ class ApplicationController {
         try {
             $di = Carbon::now();
             $de = Carbon::now();
-            $dateIni = $di->startOfWeek()->format('Y-m-d');
-            $dateEnd = $de->endOfWeek()->format('Y-m-d');
+            $dateIni = $di->startOfWeek(Carbon::MONDAY)->format('Y-m-d');
+            $dateEnd = $de->endOfWeek(Carbon::SUNDAY)->format('Y-m-d');
         } catch (\Throwable $e) {
-            $dateIni = date('Y-m-d', strtotime('monday this week'));
-            $dateEnd = date('Y-m-d', strtotime('sunday this week'));
+            $dow = (int) date('N'); // 1 (lunes) a 7 (domingo)
+            $dateIni = date('Y-m-d', strtotime('-' . ($dow - 1) . ' days'));
+            $dateEnd = date('Y-m-d', strtotime('+' . (7 - $dow) . ' days'));
         }
 
         $where = " WHERE p.producto in('CLAVEL','MINICLAVEL','CLAVEL STANDARD','CLAVEL MINIATURA') ";
@@ -30,11 +31,32 @@ class ApplicationController {
         $expr = Application::fechaAplicacionExpr();
 
         if (isset($_POST['buscar'])) {
-            $dateIni = $_POST['dateIni'];
-            $dateEnd = $_POST['dateEnd'];
+            $rawIni = !empty($_POST['dateIni']) ? $_POST['dateIni'] : $dateIni;
+            $rawEnd = !empty($_POST['dateEnd']) ? $_POST['dateEnd'] : $rawIni;
+            if ($rawIni > $rawEnd) {
+                [$rawIni, $rawEnd] = [$rawEnd, $rawIni];
+            }
+            $dateIni = $rawIni;
+            $dateEnd = $rawEnd;
+
+            try {
+                $weekIni = Carbon::parse($rawIni)->startOfWeek(Carbon::MONDAY)->format('Y-m-d');
+                $weekEnd = Carbon::parse($rawEnd)->endOfWeek(Carbon::SUNDAY)->format('Y-m-d');
+            } catch (\Throwable $e) {
+                $tsIni = strtotime($rawIni) ?: time();
+                $tsEnd = strtotime($rawEnd) ?: time();
+                $dowIni = (int) date('N', $tsIni);
+                $dowEnd = (int) date('N', $tsEnd);
+                $weekIni = date('Y-m-d', strtotime('-' . ($dowIni - 1) . ' days', $tsIni));
+                $weekEnd = date('Y-m-d', strtotime('+' . (7 - $dowEnd) . ' days', $tsEnd));
+            }
+
+            $weekIniEsc = $conexion->real_escape_string($weekIni);
+            $weekEndEsc = $conexion->real_escape_string($weekEnd);
+
             if ($tipo  !== '') $where .= " AND a.tipo='"  . $conexion->real_escape_string($tipo)  . "' ";
             if ($finca !== '') $where .= " AND a.finca='" . $conexion->real_escape_string($finca) . "' ";
-            $where .= " AND $expr between '$dateIni' AND '$dateEnd' ";
+            $where .= " AND $expr between '$weekIniEsc' AND '$weekEndEsc' ";
         } else {
             $finca = 'INVERPALMAS';
             $tipo  = 'GIBERELINA';

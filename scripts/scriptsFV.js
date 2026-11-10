@@ -1,414 +1,281 @@
-/////////////////READY////////////////////////
-$(document).ready(function(){
-    // SmartWizard initialize
-    readRecordsFV()
-    $('#smartwizard').on("leaveStep", function(e, anchorObject, stepNumber, stepDirection){
-      
-      if (stepNumber==0 && stepDirection > 0){
-        return guardaDatos();
-      }
+/* Registro de Floreros - asistente en 3 pasos (Bootstrap 5 + select2) */
+(function () {
+  'use strict';
 
-      // stepDirection contiene el índice del paso destino; si es mayor al actual, vamos hacia adelante
-      if (stepNumber == 1 && stepDirection > 1){
-        if (bdEvaluaciones.length < totalItemsCount){
-          alert('Debe registrar todos los items de evaluación antes de continuar.\nRegistrados: ' + bdEvaluaciones.length + ' de ' + totalItemsCount + '.');
-          return false;
-        }
-      }
-      
-    });
+  const state = { step: 1, fvId: 0, tallos: 0, evalItems: [], evals: {}, evalSavedFor: 0, causas: [], busy: false };
+  const $modal = () => $('#fvModal');
 
-  // Reiniciar wizard al abrir el modal para que step-1 se muestre correctamente
-  $('#exampleModal').on('shown.bs.modal', function () {
-    $('#smartwizard').smartWizard("reset");
-    $('#smartwizard').smartWizard("goToStep", 0);
-  });
+  const url = (p) => (window.getEndpointUrl ? window.getEndpointUrl(p) : p);
+  const esc = (t) => $('<i>').text(t).html();
 
-  $('#smartwizard').smartWizard({
+  function showError(msg) {
+    $('#fvAlert').text(msg).toggleClass('d-none', !msg);
+    if (msg) $('#fvModal .modal-body').scrollTop(0);
+  }
 
-      theme: 'dots',
-      transitionsEffect: 'fade',
-      transitionSpeed: '400',
-      enableFinishButton: true,
-      enableNextButton: true,
-      autoAdjustHeight: true,
-      completeCallback:function() {},
-      callbacks: {},
-      getTitleAndStep:function() {},
-      toolbarSettings: {
-        showNextButton: true,
-        showPreviousButton: true,
-        toolbarExtraButtons: [
-        $('<button></button>').text('Finalizar')
-          .addClass('btn btn-brand-green')
-          .on('click', function(){
-            var totalTallos = totalTallosFv;
-            var talloCausas = bdCausas.reduce(function(sum, c){ return sum + (parseInt(c.cantidad) || 0); }, 0);
-            if (talloCausas !== totalTallos){
-              alert('El total de tallos en causas (' + talloCausas + ') debe ser igual al total de tallos del florero (' + totalTallos + ').');
-              return;
-            }
-            $('#smartwizard').smartWizard("reset");
-            //$('#smartwizard').smartWizard("goToStep", 0); 
-            bdCausas = []; ///////////varibles globales
-            bdEvaluaciones = [];
-            document.getElementById("tablaCausas").innerHTML="";
-            document.getElementById("tabla").innerHTML="";                            
-          })
-      ]
-      },
-      lang: { // Language variables for button
-        next: 'Siguiente',
-        previous: 'Atrás'
-      },
-      anchorSettings: {
-        markDoneStep: true,
-        markAllPreviousStepsAsDone: true
-      }
+  function initSelect2($el, placeholder) {
+    if ($el.hasClass('select2-hidden-accessible')) $el.select2('destroy');
+    $el.select2({
+      theme: 'bootstrap-5',
+      placeholder: placeholder,
+      allowClear: false,
+      width: '100%',
+      dropdownParent: $modal(),
+      language: { noResults: () => 'Sin resultados', searching: () => 'Buscando…' }
     });
-    ///////////////////CARGA COMBO FLOR////
-    $.ajax({
-      type: "POST",
-      url: "ajax/fv_fetchProducts.php",
-      success: function(response)
-      {
-          $('#flor').html(response).fadeIn();
-      }
+  }
+
+  function loadSelect($el, endpoint, placeholder, data) {
+    return $.post(url(endpoint), data || {}).then(function (html) {
+      $el.html('<option value=""></option>' + String(html).replace(/<option value="">[^<]*<\/option>/, ''));
+      initSelect2($el, placeholder);
+      $el.val('').trigger('change.select2');
     });
-    ///////////////////CARGA COMBO TIPOS DE FLORERO////
-    $.ajax({
-      type: "POST",
-      url: "ajax/fv_fetchKinds.php",
-      success: function(response)
-      {
-          $('#tipo').html(response).fadeIn();
-      }
+  }
+
+  function goTo(step) {
+    state.step = step;
+    $('.fv-pane').removeClass('active');
+    $('#step-' + step).addClass('active');
+    $('#fvSteps .nav-link').each(function () {
+      const n = +$(this).data('step');
+      $(this).toggleClass('active', n === step).toggleClass('done', n < step);
     });
-    ///////////////////CARGA COMBO ORIGENES////
-    $.ajax({
-      type: "POST",
-      url: "ajax/fv_fetchOrigen.php",
-      success: function(response)
-      {
-          $('#origen').html(response).fadeIn();
-      }
-    });
-    ///////////////////CARGA COMBO ITEMS////
-    $.ajax({
-      type: "POST",
-      url: "ajax/fv_fetchItems.php",
-      success: function(response)
-      {
-          $('#item').html(response).fadeIn();
-          totalItemsCount = $('#item option[value!=""]').length;
-      }
-    });
-    ///////////////////CARGA COMBO CAUSAS////
-    $.ajax({
-      type: "POST",
-      url: "ajax/fv_fetchCauses.php",
-      success: function(response)
-      {
-          $('#causa').html(response).fadeIn();
-      }
-    });
-    ////////////DESHABILITAR/////////////////////
-    
-  });
-  //////////////////end ready/////////////////////////////
- 
-  /////////////////CARGAR AL COMBO VARIEDADES/////////
-  function fetch_varieties(val){
-      $.ajax({
-          type: 'post',
-          url: 'ajax/fetchVarieties.php',
-          data: { get_option:val },
-        success: function (response) {
-          document.getElementById("variedad").innerHTML=response; 
-        }
-      });
+    $('#fvPrev').toggleClass('invisible', step === 1);
+    $('#fvNext').toggleClass('d-none', step === 3).text(step === 1 ? 'Guardar y continuar' : 'Siguiente');
+    $('#fvFinish').toggleClass('d-none', step !== 3);
+    showError('');
+    $('#fvModal .modal-body').scrollTop(0);
+  }
+
+  function setBusy(b) {
+    state.busy = b;
+    $('#fvNext, #fvFinish, #fvPrev, #guardaCausa').prop('disabled', b);
+  }
+
+  function resetForm() {
+    state.fvId = 0; state.tallos = 0; state.evals = {}; state.evalSavedFor = 0; state.causas = [];
+    $('#fvModal input[type=text], #fvModal input[type=number], #fvModal textarea').val('');
+    $('#grupo').prop('checked', false);
+    $('#simulacion').prop('checked', true);
+    $('#fecha_corte, #fecha').val('');
+    ['tipo', 'origen', 'flor', 'causa'].forEach((id) => $('#' + id).val('').trigger('change.select2'));
+    $('#variedad').html('<option value=""></option>').val('').trigger('change.select2');
+    renderEvaluaciones(); renderCausas();
+    goTo(1);
+  }
+
+  /* ---------- Paso 1: guardar florero ---------- */
+  function guardaDatos() {
+    const d = {
+      fecha_corte: $('#fecha_corte').val(),
+      fecha: $('#fecha').val(),
+      grupo: $('#grupo').is(':checked') ? 1 : 0,
+      gdescripcion: $('#gdescripcion').val(),
+      tipo: $('#tipo').val(),
+      producto: $('#flor').val(),
+      variedad: $('#variedad').val(),
+      origen: $('#origen').val(),
+      tallos: $('#tallos').val(),
+      pmax: $('#pmax').val(),
+      pcorte: $('#pcorte').val(),
+      pempaque: $('#pempaque').val(),
+      pflorero: $('#pflorero').val(),
+      guarde: $('#guarde').val(),
+      simulacion: $('#simulacion').is(':checked') ? 1 : 0,
+      petalos: $('#petalos').val(),
+      comentario: $('#comentario').val()
+    };
+    if (!d.fecha || !d.tipo || !d.producto || !d.variedad || !d.origen || !(+d.tallos > 0) || !(+d.pmax > 0) || !(+d.pflorero > 0)) {
+      showError('Hay campos obligatorios vacíos. Complete: Fecha florero, Tipo, Origen, Producto, Variedad, Total tallos, Punto máximo apertura y Punto florero.');
+      return;
     }
-  ///////////////////////////////////////////////
-  function getItems(val){
-    $.ajax({
-        type: 'post',
-        url: 'ajax/fv_fetchItems.php',
-        data: { get_option: val },
-      success: function (response) {
-        document.getElementById("valor").innerHTML=response; 
-      }
-    });
-  }
-
-  function florero(){
-    $.ajax({
-      type: 'post',
-      url: 'ajax/fv_fetchFlorero.php',  
-    success: function (response) {
-      document.getElementById("florero").innerHTML=response; 
-      document.getElementById("floreroo").innerHTML=response; 
-    }
-  });
-  }
-  
-function check(){
-  if($("#grupo").is(':checked')) {  
-    } else {  
-      $("#gdescripcion").val("");
-      $("#flor").val("");
-      $("#origen").val("");
-    }  
-}
-/////////////////GUARDAR TABLA CASUSAS/////////
-var bdCausas = []; ///////////varibles globales
-var bdEvaluaciones = []; ////variables globales
-var totalItemsCount = 0; // total de items de evaluacion disponibles
-var totalTallosFv = 0; // total de tallos guardado al pasar del step-1
-/////////////////GUARDAR TABLA EVALUACIONES////
-function guardaEvaluacion(){
-
-  function Evaluacion(item,valor){
-    this.item = item;
-    this.valor = valor;
-  }
-
-  var item = document.getElementById('item').value;
-  var valor = parseInt(document.getElementById('valor').value);
-
-  if (!item || isNaN(valor)){
-    alert('Seleccione un item y un valor antes de guardar.');
-    return;
-  }
-
-  // Validar que el item no este duplicado
-  var duplicado = bdEvaluaciones.some(function(ev){ return ev.item === item; });
-  if (duplicado){
-    alert('El item "' + item + '" ya fue registrado. No se pueden repetir items en la evaluación.');
-    renderTablaEvaluacion();
-    return;
-  }
-
-  var nuevaEvaluacion = new Evaluacion(item,valor);
-  //var json = JSON.stringify(nuevaEvaluacion);
-
-$.ajax({
-      type: "POST",
-      url: "ajax/fv_addEvaluations.php",
-      data: {item: nuevaEvaluacion.item, valor: nuevaEvaluacion.valor}, 
-      cache: false,
-      success: function(data){
-          console.log(data);
-          $("#item").val("");
-          $("#valor").val("");
-      }
-  });
-  agregar(nuevaEvaluacion);
-}
-
-function agregar(nuevaEvaluacion){
-
-  bdEvaluaciones.push(nuevaEvaluacion);
-  renderTablaEvaluacion();
-
-}
-
-function renderTablaEvaluacion(){
-  var html = '';
-  bdEvaluaciones.forEach(function(ev, idx){
-    html += '<tr>' +
-      '<td>' + ev.item + '</td>' +
-      '<td>' + ev.valor + '</td>' +
-      '<td><button class="btn btn-sm btn-danger" onclick="eliminarEvaluacion(' + idx + ')">&#128465;</button></td>' +
-      '</tr>';
-  });
-  document.getElementById("tabla").innerHTML = html;
-}
-
-function eliminarEvaluacion(idx){
-  bdEvaluaciones.splice(idx, 1);
-  renderTablaEvaluacion();
-}
-///////////////////////causas//////////////////////// 
-function guardaCausa(){
-
-  function Causa(causa,dias,cantidad){
-    this.causa= causa;
-    this.dias = dias;
-    this.cantidad = cantidad;
-  }
-    
-var causa = document.getElementById('causa').value;
-var dias = document.getElementById('dias').value;
-var cantidad = parseInt(document.getElementById('cantidad').value) || 0;
-
-  if (!causa || !dias || cantidad < 1){
-    alert('Complete todos los campos: causa, días y cantidad de tallos.');
-    return;
-  }
-
-  var totalTallos = totalTallosFv;
-  var tallosRegistrados = bdCausas.reduce(function(sum, c){ return sum + (parseInt(c.cantidad) || 0); }, 0);
-
-  if (tallosRegistrados + cantidad > totalTallos){
-    var restantes = totalTallos - tallosRegistrados;
-    alert('No puede superar el total de tallos del florero (' + totalTallos + ').\nTallos ya registrados: ' + tallosRegistrados + '. Puede registrar como máximo ' + restantes + ' tallo(s) más.');
-    return;
-  }
-
-var nuevaCausa = new Causa(causa,dias,cantidad);
-
-$.ajax({
-        type: "POST",
-        url: "ajax/fv_addCauses.php",
-        data: {causa: nuevaCausa.causa, dias: nuevaCausa.dias, cantidad: nuevaCausa.cantidad}, 
-        cache: false,
-        success: function(data){
-            console.log(data);
-            $("#causa").val("");
-            $("#dias").val("");
-            $("#cantidad").val("");
-        }
-});
-
-  add(nuevaCausa);
-
-}
-
-function add(nuevaCausa){
-  bdCausas.push(nuevaCausa);
-  renderTablaCausas();
-}
-
-function renderTablaCausas(){
-  var html = '';
-  bdCausas.forEach(function(c, idx){
-    html += '<tr>' +
-      '<td>' + c.causa + '</td>' +
-      '<td>' + c.dias + '</td>' +
-      '<td>' + c.cantidad + '</td>' +
-      '<td><button class="btn btn-sm btn-danger" onclick="eliminarCausa(' + idx + ')">&#128465;</button></td>' +
-      '</tr>';
-  });
-  document.getElementById("tablaCausas").innerHTML = html;
-}
-
-function eliminarCausa(idx){
-  bdCausas.splice(idx, 1);
-  renderTablaCausas();
-}
-/////////////////GRUARDA FORMULARIO GENRAL/////////
-function guardaDatos(){
-  //$("#formFlorero").slideUp(3000);
-    var fecha_corte = $("#fecha_corte").val();
-    var fecha = $("#fecha").val();
-    if ($("#grupo").is(':checked') === true){
-      var grupo = 1;
-    }else{
-      var grupo = 0;
-    }
-    if ($("#simulacion").is(':checked') === true){
-      var simulacion = 1;
-    }else{
-      var simulacion = 0;
-    }
-    var gdescripcion= $("#gdescripcion").val();
-    var tipo= $("#tipo").val();
-    var producto= $("#flor").val();
-    var variedad= $("#variedad").val();
-    var tallos = $("#tallos").val();
-    totalTallosFv = parseInt(tallos) || 0;
-    var pmax = $("#pmax").val();
-    var pcorte = $("#pcorte").val();
-    var pempaque = $("#pempaque").val();
-    var pflorero = $("#pflorero").val();
-    var guarde = $("#guarde").val();
-    var origen= $("#origen").val();
-    var comentario = $("#comentario").val();
-  if (fecha==='' || pflorero<1 || pmax<1 || tallos<1 || tipo==='' || variedad==='' || origen==='' ){
-    alert("Hay campos obligatorios vacíos. Complete: Fecha Florero, Tipo, Variedad, Origen, Total tallos, Punto máximo apertura y Punto florero.");
-    return false;
-  }else{
-    $.ajax({
-      url: 'ajax/fv_addRecord.php',
-      type: 'POST',
-      data: {
-        fecha_corte: fecha_corte,
-        fecha: fecha,
-        grupo: grupo,
-        gdescripcion: gdescripcion,
-        tipo: tipo,
-        producto: producto,
-        variedad: variedad,
-        origen: origen,
-        guarde: guarde,
-        pmax: pmax,
-        tallos: tallos,
-        pcorte: pcorte,
-        pempaque: pempaque,
-        pflorero: pflorero,
-        simulacion: simulacion,
-        comentario: comentario
-      },
-      success: function (response) {
+    const fueraRango = [['pmax', 'Punto máx. apertura'], ['pcorte', 'Punto corte'], ['pempaque', 'Punto empaque'], ['pflorero', 'Punto florero'], ['guarde', 'Días de guarde']]
+      .filter(([k]) => +d[k] > 127).map(([, n]) => n);
+    if (fueraRango.length) { showError('Valor demasiado alto (máximo 127) en: ' + fueraRango.join(', ') + '.'); return; }
+    if (d.comentario.length > 1000) { showError('Comentarios finales: máximo 1000 caracteres.'); return; }
+    setBusy(true);
+    $.ajax({ url: url('ajax/fv_addRecord.php'), type: 'POST', data: d, dataType: 'json' })
+      .done(function (r) {
+        if (!r.ok) { showError(r.message || 'No se pudo guardar el florero.'); return; }
+        state.fvId = r.id;
+        state.tallos = parseInt(d.tallos, 10) || 0;
+        state.evals = {}; state.evalSavedFor = 0; state.causas = [];
+        renderEvaluaciones(); renderCausas();
+        $('.fv-florero-label').text('Variedad: ' + r.variedad + ' · Fecha florero: ' + r.fecha_florero);
+        $('#causaMeta').text(state.tallos);
         readRecordsFV();
-        //var obj = JSON.parse(response);
-        console.log(response);
-        // Go to step
-      if (grupo===1){
-        $("#variedad").val("");
-        $("#origen").val("");
-        $("#tipo").val("");
-        $("#pmax").val("");
-        $("#pcorte").val("");
-        $("#pempaque").val("");
-        $("#pflorero").val("");
-        $("#tallos").val("");
-        $("#simulacion").prop( "checked", false );
-        $("#guarde").val("");
-        $("#comentario").val("");
-      }else{
-        $("#gdescripcion").val("");
-        $("#tipo").val("");
-        $("#flor").val("");
-        $("#variedad").val("");
-        $("#origen").val("");
-        $("#pmax").val("");
-        $("#pcorte").val("");
-        $("#pempaque").val("");
-        $("#pflorero").val("");
-        $("#tallos").val("");
-        $("#simulacion").prop( "checked", false );
-        $("#guarde").val("");
-        $("#comentario").val("");
-      } 
-        //$('#smartwizard').smartWizard("next");
-      },error: function (errorThrown, status, error) {
-        console.log( status );
+        goTo(2);
+      })
+      .fail(function (x) { showError('Error de comunicación con el servidor (' + (x.status || 'sin respuesta') + '). El florero no se guardó.'); })
+      .always(function () { setBusy(false); });
+  }
+
+  /* ---------- Paso 2: evaluaciones (rejilla, un clic por ítem) ---------- */
+  function buildEvalGrid() {
+    $('#evalGrid').html(state.evalItems.map((it, i) => `
+      <div class="col-md-6 col-xl-4">
+        <div class="fv-eval-card" data-idx="${i}">
+          <div class="fv-eval-title">${esc(it.nombre)}</div>
+          <div class="btn-group" role="group">
+            ${it.opciones.map((o) => `
+              <input type="radio" class="btn-check" name="ev_${i}" id="ev_${i}_${o.puntaje}" value="${o.puntaje}" autocomplete="off">
+              <label class="btn btn-outline-secondary" for="ev_${i}_${o.puntaje}"><b>${o.puntaje}</b>${esc(o.descripcion)}</label>`).join('')}
+          </div>
+        </div>
+      </div>`).join(''));
+    $('#evalTotal').text(state.evalItems.length);
+  }
+
+  const evalCount = () => Object.keys(state.evals).length;
+  const firstPending = () => state.evalItems.findIndex((it) => !(it.nombre in state.evals));
+
+  function renderEvaluaciones() {
+    state.evalItems.forEach((it, i) => {
+      const v = state.evals[it.nombre];
+      $(`input[name=ev_${i}]`).prop('checked', false);
+      if (v !== undefined) $(`#ev_${i}_${v}`).prop('checked', true);
+      $(`.fv-eval-card[data-idx=${i}]`).toggleClass('done', v !== undefined);
+    });
+    const cur = firstPending();
+    $('.fv-eval-card').removeClass('current');
+    if (cur >= 0) $(`.fv-eval-card[data-idx=${cur}]`).addClass('current');
+    $('#evalCount').text(evalCount());
+  }
+
+  function setEval(idx, valor) {
+    const it = state.evalItems[idx];
+    if (!it || !it.opciones.some((o) => o.puntaje === valor)) return;
+    state.evals[it.nombre] = valor;
+    state.evalSavedFor = 0;
+    showError('');
+    renderEvaluaciones();
+  }
+
+  function guardaEvaluaciones() {
+    if (evalCount() < state.evalItems.length) {
+      showError('Debe evaluar todos los ítems antes de continuar. Evaluados: ' + evalCount() + ' de ' + state.evalItems.length + '.');
+      return;
+    }
+    if (state.evalSavedFor === state.fvId) { goTo(3); return; }
+    setBusy(true);
+    $.ajax({ url: url('ajax/fv_addEvaluations.php'), type: 'POST', dataType: 'json', data: { fv_id: state.fvId, evals: state.evals } })
+      .done(function (r) {
+        if (!r.ok) { showError(r.message || 'No se pudieron guardar las evaluaciones.'); return; }
+        state.evalSavedFor = state.fvId;
+        goTo(3);
+      })
+      .fail(function () { showError('Error de comunicación con el servidor.'); })
+      .always(function () { setBusy(false); });
+  }
+
+  /* ---------- Paso 3: causas ---------- */
+  const sumCausas = () => state.causas.reduce((s, c) => s + c.cantidad, 0);
+
+  function renderCausas() {
+    $('#tablaCausas').html(state.causas.map((c) =>
+      `<tr><td>${esc(c.causa)}</td><td>${c.dias}</td><td>${c.cantidad}</td><td></td></tr>`).join(''));
+    $('#causaTotal').text(sumCausas());
+    $('#causaMeta').text(state.tallos);
+  }
+
+  function guardaCausa() {
+    const causa = $('#causa').val();
+    const dias = $('#dias').val();
+    const cantidad = parseInt($('#cantidad').val(), 10) || 0;
+    if (!causa || dias === '' || cantidad < 1) { showError('Complete todos los campos: causa, días y cantidad de tallos.'); return; }
+    const restantes = state.tallos - sumCausas();
+    if (cantidad > restantes) { showError('No puede superar el total de tallos del florero (' + state.tallos + '). Puede registrar como máximo ' + restantes + ' tallo(s) más.'); return; }
+    setBusy(true);
+    $.ajax({ url: url('ajax/fv_addCauses.php'), type: 'POST', dataType: 'json', data: { fv_id: state.fvId, causa: causa, dias: dias, cantidad: cantidad } })
+      .done(function (r) {
+        if (!r.ok) { showError(r.message || 'No se pudo guardar la causa.'); return; }
+        showError('');
+        state.causas.push({ causa: causa, dias: parseInt(dias, 10), cantidad: cantidad });
+        renderCausas();
+        $('#causa').val('').trigger('change.select2');
+        $('#dias, #cantidad').val('');
+      })
+      .fail(function () { showError('Error de comunicación con el servidor.'); })
+      .always(function () { setBusy(false); });
+  }
+
+  function finalizar() {
+    if (sumCausas() !== state.tallos) {
+      showError('El total de tallos en causas (' + sumCausas() + ') debe ser igual al total de tallos del florero (' + state.tallos + ').');
+      return;
+    }
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('fvModal')).hide();
+    if (window.showAppToast) window.showAppToast('Florero registrado correctamente', 'success', 'Floreros');
+    readRecordsFV();
+  }
+
+  /* ---------- Inicialización ---------- */
+  $(function () {
+    readRecordsFV();
+
+    loadSelect($('#tipo'), 'ajax/fv_fetchKinds.php', 'Seleccione tipo');
+    loadSelect($('#origen'), 'ajax/fv_fetchOrigen.php', 'Seleccione origen');
+    loadSelect($('#flor'), 'ajax/fv_fetchProductos.php', 'Seleccione producto');
+    loadSelect($('#causa'), 'ajax/fv_fetchCauses.php', 'Seleccione causa');
+    $.getJSON(url('ajax/fv_fetchEvalGrid.php')).done(function (items) {
+      state.evalItems = Array.isArray(items) ? items : [];
+      buildEvalGrid();
+      renderEvaluaciones();
+    });
+    initSelect2($('#variedad'), 'Seleccione variedad');
+
+    $('#flor').on('change', function () {
+      const v = this.value;
+      $('#variedad').html('<option value=""></option>');
+      if (!v) { $('#variedad').val('').trigger('change.select2'); return; }
+      loadSelect($('#variedad'), 'ajax/fetchVarieties.php', 'Seleccione variedad', { get_option: v });
+    });
+
+    $('#evalGrid').on('change', '.btn-check', function () {
+      setEval(+$(this).closest('.fv-eval-card').data('idx'), +this.value);
+    });
+
+    // Paso 2: las teclas 1/2/3 califican el primer ítem pendiente; Enter continúa
+    $(document).on('keydown', function (e) {
+      if (state.step !== 2 || !$modal().hasClass('show') || e.ctrlKey || e.altKey || e.metaKey) return;
+      if ($(e.target).is('input[type=text], input[type=number], textarea, select')) return;
+      const n = parseInt(e.key, 10);
+      if (n >= 1 && n <= 9) {
+        const idx = firstPending();
+        if (idx >= 0) { e.preventDefault(); setEval(idx, n); }
+      } else if (e.key === 'Enter' && !state.busy) {
+        e.preventDefault(); guardaEvaluaciones();
       }
     });
-  }
-    //LIMPIAR FORMULARIO/////////////////////////////
-florero();   
- 
-    //$("#botones").slideDown(2000);
-} 
 
+    $('#grupo').on('change', function () {
+      if (!this.checked) $('#gdescripcion').val('');
+      else $('#gdescripcion').val('Se agrupará con el florero registrado anteriormente.');
+    });
+
+    $('#fvNext').on('click', function () {
+      if (state.busy) return;
+      if (state.step === 1) return guardaDatos();
+      if (state.step === 2) return guardaEvaluaciones();
+    });
+    $('#fvPrev').on('click', function () { if (!state.busy && state.step > 1) goTo(state.step - 1); });
+    $('#fvFinish').on('click', function () { if (!state.busy) finalizar(); });
+    $('#guardaCausa').on('click', guardaCausa);
+
+    $modal().on('show.bs.modal', resetForm);
+  });
+})();
+
+/* ---------- Listado (usado por el HTML devuelto por FVreadRecord.php) ---------- */
 function readRecordsFV() {
-  $.get("ajax/FVreadRecord.php", {}, function (data, status) {
-    $("#records_content_fv").html(data);
+  $.get('ajax/FVreadRecord.php', {}, function (data) {
+    $('#records_content_fv').html(data);
   });
 }
 
-function DeleteFV(id){
-  var conf = confirm("¿Está seguro, realmente desea eliminar el registro?");
-  if (conf == true) {
-      $.post("ajax/FVdeleteDetails.php", {
-              id: id
-          },
-          function (data, status) {
-              // reload Users by using readRecords();
-              readRecordsFV();
-          }
-      );
-  } 
-}  
+function DeleteFV(id) {
+  if (confirm('¿Está seguro, realmente desea eliminar el registro?')) {
+    $.post('ajax/FVdeleteDetails.php', { id: id }, function () { readRecordsFV(); });
+  }
+}

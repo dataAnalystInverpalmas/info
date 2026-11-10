@@ -11,6 +11,12 @@ switch ($action) {
     case 'modelos':
         $controller->apiModelos();
         break;
+    case 'estado_modelo':
+        $controller->apiEstadoModelo();
+        break;
+    case 'alias_modelo':
+        $controller->apiAliasModelo();
+        break;
     case 'importar':
         $controller->apiImportar();
         break;

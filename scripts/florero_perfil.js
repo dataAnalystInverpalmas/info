@@ -12,6 +12,9 @@
   var C_CON = '#ef6c00', C_SIN = '#00796B', C_ALL = '#546e7a';
   var PALETA = ['#00796B', '#ef6c00', '#6a1b9a', '#1565c0', '#c62828', '#558b2f', '#ad1457', '#455a64'];
   var MAX_CMP = 6;
+  // Vida en florero objetivo (días). Es la vida media que se busca en todas las variedades.
+  var META = 15;
+  var C_META = '#c62828';
 
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
@@ -39,6 +42,31 @@
     charts[id] = new Chart(el.getContext('2d'), cfg);
   }
   function killAll() { Object.keys(charts).forEach(killChart); }
+
+  // Dibuja la línea de la meta de días: vertical (eje X = día, metaX = índice de la etiqueta)
+  // u horizontal (eje Y = días de vida, metaY = valor).
+  var metaPlugin = {
+    afterDatasetsDraw: function (ch) {
+      var o = ch.options, ctx = ch.ctx, area = ch.chartArea, x1, y1, x2, y2, txt = 'Meta ' + META + ' d';
+      if (o.metaX != null) {
+        var xs = ch.scales[Object.keys(ch.scales).filter(function (k) { return ch.scales[k].isHorizontal(); })[0]];
+        if (!xs) return;
+        x1 = x2 = xs.getPixelForValue(null, o.metaX); y1 = area.top; y2 = area.bottom;
+      } else if (o.metaY != null) {
+        var ys = ch.scales[Object.keys(ch.scales).filter(function (k) { return !ch.scales[k].isHorizontal(); })[0]];
+        if (!ys) return;
+        y1 = y2 = ys.getPixelForValue(o.metaY); x1 = area.left; x2 = area.right;
+      } else return;
+      ctx.save();
+      ctx.strokeStyle = C_META; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.setLineDash([]); ctx.fillStyle = C_META; ctx.font = 'bold 11px sans-serif';
+      if (o.metaX != null) { ctx.textAlign = 'left'; ctx.fillText(txt, x1 + 4, area.top + 12); }
+      else { ctx.textAlign = 'right'; ctx.fillText(txt, area.right - 4, y1 - 4); }
+      ctx.restore();
+    }
+  };
+  Chart.plugins.register(metaPlugin);
 
   // ---------- Datos ----------
   function groupBy(arr, fn) {
@@ -70,6 +98,7 @@
       f.evals.push({ item: e.item, p: p });
       if (p > MAXP) MAXP = p;
     });
+    if (MAXD < META + 2) MAXD = META + 2; // que la meta siempre se vea en las curvas
     ALL.forEach(function (f) { f.m = agg([f]); });
   }
 
@@ -128,6 +157,9 @@
     return ds[ds.length - 1];
   }
   function deltaCls(d) { return d == null ? '' : (d >= 0 ? 'fp-pos' : 'fp-neg'); }
+  // Clase según la vida frente a la meta: verde si la cumple, ámbar si está a menos de 2 días, rojo si está lejos.
+  function metaCls(v) { return v == null ? '' : (v >= META ? 'fp-pos' : v >= META - 2 ? 'fp-warn' : 'fp-neg'); }
+  function vsMeta(v) { return v == null ? null : v - META; }
   function sgn(d) { return d == null ? '—' : (d >= 0 ? '+' : '') + f1(d); }
 
   // ---------- Filtros ----------
@@ -166,7 +198,9 @@
     $('fpKpis').innerHTML =
       k('', 'Floreros', FIL.length, nv + ' variedades') +
       k('neu', 'Tallos evaluados', a.tot.toLocaleString(), 'con causa registrada') +
-      k('', 'Vida media', f1(a.vida) + ' d', 'mitad de tallos &lt; día ' + (quant(a, .5) == null ? '—' : quant(a, .5))) +
+      k(a.vida == null ? 'neu' : a.vida >= META ? '' : 'bad', 'Vida media', f1(a.vida) + ' d',
+        'meta ' + META + ' d · ' + (a.vida == null ? '—' : sgn(vsMeta(a.vida)) + ' d') + ' · mediana día ' + (quant(a, .5) == null ? '—' : quant(a, .5))) +
+      k('', 'Llega a ' + META + ' días', pct(reach(a, META)), 'tallos que cumplen la meta') +
       k('alt', 'Con viaje / Sin viaje', f1(c.vida) + ' / ' + f1(s.vida) + ' d', 'Δ ' + (c.vida != null && s.vida != null ? sgn(c.vida - s.vida) + ' d' : '—')) +
       k('', 'Final óptimo', pct(optimo(a)), 'tallos que terminan bien') +
       k('neu', 'Calificación', pct(a.score), 'evaluación promedio');
@@ -189,7 +223,7 @@
     return Object.keys(by).map(function (v) {
       var l = by[v], a = agg(l), c = agg(l.filter(function (f) { return f.viaje; })), s = agg(l.filter(function (f) { return !f.viaje; }));
       return {
-        v: v, nf: l.length, tot: a.tot, vida: a.vida,
+        v: v, nf: l.length, tot: a.tot, vida: a.vida, dm: vsMeta(a.vida), r15: reach(a, META),
         vc: c.nf ? c.vida : null, vs: s.nf ? s.vida : null,
         d: (c.vida != null && s.vida != null) ? c.vida - s.vida : null,
         t10: quant(a, .1), opt: optimo(a), score: a.score,
@@ -220,18 +254,22 @@
       if (typeof x === 'string') return dir * x.localeCompare(y);
       return dir * (x - y);
     });
-    var maxV = rows.reduce(function (m, r) { return Math.max(m, r.vida || 0); }, 0) || 1;
-    var cols = [['v', 'Variedad'], ['nf', 'Floreros'], ['tot', 'Tallos'], ['vida', 'Vida (d)'], ['vc', 'Con viaje'], ['vs', 'Sin viaje'],
-      ['d', 'Δ viaje'], ['t10', 'Día 10% pérdida'], ['opt', '% Óptimo'], ['score', 'Calif.']];
-    var h = '<div class="fp-card"><div class="d-flex justify-content-between align-items-center mb-2"><h6 class="mb-0">Ranking de variedades <small>· clic en una fila para ver su perfil, marque para comparar</small></h6>' +
+    var maxV = Math.max(META, rows.reduce(function (m, r) { return Math.max(m, r.vida || 0); }, 0)) || 1;
+    var cumplen = rows.filter(function (r) { return r.vida != null && r.vida >= META; }).length;
+    var cols = [['v', 'Variedad'], ['nf', 'Floreros'], ['tot', 'Tallos'], ['vida', 'Vida (d)'], ['dm', 'Δ meta'], ['r15', '% llega a ' + META + ' d'],
+      ['vc', 'Con viaje'], ['vs', 'Sin viaje'], ['d', 'Δ viaje'], ['t10', 'Día 10% pérdida'], ['opt', '% Óptimo'], ['score', 'Calif.']];
+    var h = '<div class="fp-card"><div class="d-flex justify-content-between align-items-center mb-2"><h6 class="mb-0">Ranking de variedades <small>· meta ' + META + ' d: <b>' + cumplen + ' de ' + rows.length +
+      '</b> variedades la cumplen · clic en una fila para ver su perfil, marque para comparar</small></h6>' +
       '<button class="btn btn-outline-secondary btn-sm" id="fpCsv">Exportar CSV</button></div><div class="fp-scroll"><table class="fp-t"><thead><tr><th></th>' +
       cols.map(function (c) { return '<th class="srt" data-k="' + c[0] + '">' + c[1] + (st.sort.k === c[0] ? (dir > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('') +
       '<th>Tendencia</th></tr></thead><tbody>' +
       rows.map(function (r, i) {
         return '<tr class="clk" data-v="' + esc(r.v) + '"><td style="text-align:center"><input type="checkbox" class="fpCk" data-v="' + esc(r.v) + '"' + (st.cmp.indexOf(r.v) >= 0 ? ' checked' : '') + '></td>' +
           '<td><b>' + esc(r.v) + '</b></td><td>' + r.nf + '</td><td>' + r.tot + '</td>' +
-          '<td>' + f1(r.vida) + '<span class="fp-bar" style="width:' + Math.round((r.vida || 0) / maxV * 60) + 'px"></span></td>' +
-          '<td>' + f1(r.vc) + '</td><td>' + f1(r.vs) + '</td><td class="' + deltaCls(r.d) + '">' + sgn(r.d) + '</td>' +
+          '<td><span class="' + metaCls(r.vida) + '">' + f1(r.vida) + '</span><span class="fp-barw"><span class="fp-bar ' + (r.vida != null && r.vida >= META ? '' : 'low') + '" style="width:' + Math.round((r.vida || 0) / maxV * 60) + 'px"></span>' +
+          '<span class="fp-barm" style="left:' + Math.round(META / maxV * 60) + 'px"></span></span></td>' +
+          '<td class="' + deltaCls(r.dm) + '">' + sgn(r.dm) + '</td><td>' + pct(r.r15) + '</td>' +
+          '<td class="' + metaCls(r.vc) + '">' + f1(r.vc) + '</td><td class="' + metaCls(r.vs) + '">' + f1(r.vs) + '</td><td class="' + deltaCls(r.d) + '">' + sgn(r.d) + '</td>' +
           '<td>' + (r.t10 == null ? '—' : 'd' + r.t10) + '</td><td>' + pct(r.opt) + '</td><td>' + pct(r.score) + '</td>' +
           '<td><canvas width="90" height="26" data-s="' + i + '"></canvas></td></tr>';
       }).join('') + '</tbody></table></div></div>';
@@ -269,7 +307,7 @@
       var out = [cols.map(function (c) { return escCsv(c[1]); }).join(';')];
       rows.forEach(function (r) {
         out.push([
-          escCsv(r.v), r.nf, r.tot, f1(r.vida), f1(r.vc), f1(r.vs), f1(r.d),
+          escCsv(r.v), r.nf, r.tot, f1(r.vida), f1(r.dm), f0(r.r15) + '%', f1(r.vc), f1(r.vs), f1(r.d),
           (r.t10 == null ? '' : 'd' + r.t10), f0(r.opt) + '%', f0(r.score) + '%'
         ].join(';'));
       });
@@ -290,6 +328,7 @@
         })
       },
       options: {
+        metaX: META - 1, // las etiquetas empiezan en el día 1
         scales: {
           yAxes: [{ ticks: { min: 0, max: 100, callback: function (v) { return v + '%'; } }, scaleLabel: { display: true, labelString: '% de tallos aún en florero' } }],
           xAxes: [{ scaleLabel: { display: true, labelString: 'Día de vida' } }]
@@ -346,12 +385,13 @@
     var rows = [
       ['Floreros', function (a) { return a.nf; }],
       ['Tallos evaluados', function (a) { return a.tot; }],
-      ['Vida media (d)', function (a) { return f1(a.vida); }],
+      ['Vida media (d)', function (a) { return '<span class="' + metaCls(a.vida) + '">' + f1(a.vida) + '</span>'; }],
+      ['Δ vs meta ' + META + ' d', function (a) { var d = vsMeta(a.vida); return '<span class="' + deltaCls(d) + '">' + sgn(d) + '</span>'; }],
       ['Mediana (d)', function (a) { return quant(a, .5) == null ? '—' : quant(a, .5); }],
       ['Día en que se pierde el 10%', function (a) { return quant(a, .1) == null ? '—' : quant(a, .1); }],
       ['% llega a 7 días', function (a) { return pct(reach(a, 7)); }],
       ['% llega a 10 días', function (a) { return pct(reach(a, 10)); }],
-      ['% llega a 14 días', function (a) { return pct(reach(a, 14)); }],
+      ['% llega a ' + META + ' días (meta)', function (a) { return '<b>' + pct(reach(a, META)) + '</b>'; }],
       ['Final óptimo', function (a) { return pct(optimo(a)); }],
       ['Calificación', function (a) { return pct(a.score); }]
     ];
@@ -363,8 +403,11 @@
   function insights(l) {
     var a = agg(l), c = agg(l.filter(function (f) { return f.viaje; })), s = agg(l.filter(function (f) { return !f.viaje; })), g = agg(FIL), out = [];
     if (a.vida == null) return ['Esta variedad aún no tiene causas de fin registradas.'];
-    out.push('Vida media <b>' + f1(a.vida) + ' d</b> en ' + a.nf + ' florero(s) y ' + a.tot + ' tallos; la mitad de los tallos termina hacia el día <b>' + quant(a, .5) + '</b>.');
-    out.push('Empieza a perder tallos (primer 10%) hacia el día <b>' + quant(a, .1) + '</b>; el <b>' + pct(reach(a, 10)) + '</b> llega a 10 días y el <b>' + pct(reach(a, 14)) + '</b> a 14.');
+    var dm = vsMeta(a.vida);
+    out.push('Vida media <b class="' + metaCls(a.vida) + '">' + f1(a.vida) + ' d</b> en ' + a.nf + ' florero(s) y ' + a.tot + ' tallos: ' +
+      (dm >= 0 ? '<b class="fp-pos">cumple la meta de ' + META + ' d</b> (' + sgn(dm) + ' d).' : '<b class="fp-neg">le faltan ' + f1(-dm) + ' d para la meta de ' + META + ' d</b>.'));
+    out.push('La mitad de los tallos termina hacia el día <b>' + quant(a, .5) + '</b>; el <b>' + pct(reach(a, META)) + '</b> de los tallos llega a los ' + META + ' días.');
+    out.push('Empieza a perder tallos (primer 10%) hacia el día <b>' + quant(a, .1) + '</b>; el <b>' + pct(reach(a, 10)) + '</b> llega a 10 días.');
     if (g.vida != null && a.vida != null) {
       var dg = a.vida - g.vida;
       out.push('Frente al promedio de la selección (' + f1(g.vida) + ' d): <b class="' + deltaCls(dg) + '">' + sgn(dg) + ' d</b>.');
@@ -426,7 +469,7 @@
           return { label: s.label, borderColor: s.color, backgroundColor: s.color, fill: false, lineTension: .1, spanGaps: true, pointRadius: 4, borderWidth: 2, data: sorted.map(function (f) { return f.viaje === s.v ? f.m.vida : null; }) };
         })
       },
-      options: { scales: { yAxes: [{ ticks: { beginAtZero: true }, scaleLabel: { display: true, labelString: 'Vida (días)' } }], xAxes: [{ ticks: { autoSkip: true, maxRotation: 60 } }] } }
+      options: { metaY: META, scales: { yAxes: [{ ticks: { beginAtZero: true, suggestedMax: META + 2 }, scaleLabel: { display: true, labelString: 'Vida (días)' } }], xAxes: [{ ticks: { autoSkip: true, maxRotation: 60 } }] } }
     });
 
     $('fpSel').onchange = function () { st.sel = this.value; renderTab(); };
@@ -508,7 +551,7 @@
       '<div class="fp-chart" style="height:' + Math.max(260, rows.length * 28 + 60) + 'px"><canvas id="chViaje"></canvas></div></div>' +
       '<div class="fp-card"><div class="fp-scroll"><table class="fp-t"><thead><tr><th>Variedad</th><th>Vida con</th><th>Vida sin</th><th>Δ vida</th><th>Día 10% con</th><th>Día 10% sin</th><th>% Óptimo con</th><th>% Óptimo sin</th><th>Calif. con</th><th>Calif. sin</th><th>Floreros c/s</th></tr></thead><tbody>' +
       rows.map(function (r) {
-        return '<tr class="clk" data-v="' + esc(r.v) + '"><td><b>' + esc(r.v) + '</b></td><td>' + f1(r.c.vida) + '</td><td>' + f1(r.s.vida) + '</td><td class="' + deltaCls(r.d) + '">' + sgn(r.d) + '</td><td>d' + quant(r.c, .1) + '</td><td>d' + quant(r.s, .1) +
+        return '<tr class="clk" data-v="' + esc(r.v) + '"><td><b>' + esc(r.v) + '</b></td><td class="' + metaCls(r.c.vida) + '">' + f1(r.c.vida) + '</td><td class="' + metaCls(r.s.vida) + '">' + f1(r.s.vida) + '</td><td class="' + deltaCls(r.d) + '">' + sgn(r.d) + '</td><td>d' + quant(r.c, .1) + '</td><td>d' + quant(r.s, .1) +
           '</td><td>' + pct(optimo(r.c)) + '</td><td>' + pct(optimo(r.s)) + '</td><td>' + pct(r.c.score) + '</td><td>' + pct(r.s.score) + '</td><td>' + r.c.nf + ' / ' + r.s.nf + '</td></tr>';
       }).join('') + '</tbody></table></div></div>';
     $('fpMain').innerHTML = h;

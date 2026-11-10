@@ -187,20 +187,20 @@ $COM2 = $conexion->query($slqCOMBO2);
   .table-print-ensartes th.col-ens-sem-maq { width: 3% !important; }
   .table-print-ensartes th.col-ens-semana { width: 3.5% !important; }
   .table-print-ensartes th.col-ens-producto { width: 5.5% !important; }
-  .table-print-ensartes th.col-ens-banco { width: 3.5% !important; }
-  .table-print-ensartes th.col-ens-variedad { width: 14% !important; }
+  .table-print-ensartes th.col-ens-banco { width: 3% !important; }
+  .table-print-ensartes th.col-ens-variedad { width: 21.5% !important; }
   .table-print-ensartes th.col-ens-reemplazo { width: 5.5% !important; }
-  .table-print-ensartes th.col-ens-plantas-prg { width: 6% !important; }
-  .table-print-ensartes th.col-ens-plantas-ens { width: 5.5% !important; }
-  .table-print-ensartes th.col-ens-fecha-ens-t { width: 6.8% !important; }
-  .table-print-ensartes th.col-ens-fecha-ens-r { width: 5.8% !important; }
-  .table-print-ensartes th.col-ens-temporada { width: 4.8% !important; }
-  .table-print-ensartes th.col-ens-fecha-cos-t { width: 6.8% !important; }
-  .table-print-ensartes th.col-ens-fecha-cos-r { width: 5.8% !important; }
-  .table-print-ensartes th.col-ens-plantas-cos { width: 5.8% !important; }
-  .table-print-ensartes th.col-ens-plantas-per { width: 5.2% !important; }
-  .table-print-ensartes th.col-ens-casa { width: 6.5% !important; }
-  .table-print-ensartes th.col-ens-obs { width: 9% !important; }
+  .table-print-ensartes th.col-ens-plantas-prg { width: 4.5% !important; }
+  .table-print-ensartes th.col-ens-plantas-ens { width: 4.5% !important; }
+  .table-print-ensartes th.col-ens-fecha-ens-t { width: 5.5% !important; }
+  .table-print-ensartes th.col-ens-fecha-ens-r { width: 5.5% !important; }
+  .table-print-ensartes th.col-ens-temporada { width: 3.5% !important; }
+  .table-print-ensartes th.col-ens-fecha-cos-t { width: 5.5% !important; }
+  .table-print-ensartes th.col-ens-fecha-cos-r { width: 5.5% !important; }
+  .table-print-ensartes th.col-ens-plantas-cos { width: 5% !important; }
+  .table-print-ensartes th.col-ens-plantas-per { width: 4.5% !important; }
+  .table-print-ensartes th.col-ens-casa { width: 6% !important; }
+  .table-print-ensartes th.col-ens-obs { width: 8% !important; }
 }
 
 @media screen {
@@ -347,23 +347,23 @@ $COM2 = $conexion->query($slqCOMBO2);
         <table class="table table-sm table-bordered table-print-ensartes text-center align-middle mb-0">
           <thead>
             <tr>
-              <th style="width: 45px;">Sem Maq</th>
-              <th style="width: 50px;">Semana</th>
-              <th>Producto</th>
-              <th style="width: 55px;">No Banco</th>
-              <th style="min-width: 170px;">Nombre de la Variedad</th>
-              <th style="width: 80px;">Variedad Reemplazo</th>
-              <th style="width: 80px;">#Plantas Programa</th>
-              <th style="width: 80px;">#Plantas Ensarte</th>
-              <th>Fecha Ensarte Teórica</th>
-              <th>Fecha Ensarte Real</th>
-              <th style="width: 70px;">Temporada</th>
-              <th>Fecha Cosecha Teórica</th>
-              <th style="width: 75px;">Fecha Cosecha Real</th>
-              <th style="width: 75px;">#Plantas Real Cosecha</th>
-              <th style="width: 75px;">#Plantas Perdidas</th>
-              <th>Casa</th>
-              <th style="min-width: 110px;">Observaciones</th>
+              <th class="col-ens-sem-maq" style="width: 45px;">Sem Maq</th>
+              <th class="col-ens-semana" style="width: 50px;">Semana</th>
+              <th class="col-ens-producto">Producto</th>
+              <th class="col-ens-banco" style="width: 45px;">No Banco</th>
+              <th class="col-ens-variedad" style="min-width: 240px;">Nombre de la Variedad</th>
+              <th class="col-ens-reemplazo" style="width: 80px;">Variedad Reemplazo</th>
+              <th class="col-ens-plantas-prg" style="width: 60px;">#Plantas Programa</th>
+              <th class="col-ens-plantas-ens" style="width: 60px;">#Plantas Ensarte</th>
+              <th class="col-ens-fecha-ens-t">Fecha Ensarte Teórica</th>
+              <th class="col-ens-fecha-ens-r">Fecha Ensarte Real</th>
+              <th class="col-ens-temporada" style="width: 50px;">Temporada</th>
+              <th class="col-ens-fecha-cos-t">Fecha Cosecha Teórica</th>
+              <th class="col-ens-fecha-cos-r" style="width: 75px;">Fecha Cosecha Real</th>
+              <th class="col-ens-plantas-cos" style="width: 75px;">#Plantas Real Cosecha</th>
+              <th class="col-ens-plantas-per" style="width: 75px;">#Plantas Perdidas</th>
+              <th class="col-ens-casa">Casa</th>
+              <th class="col-ens-obs" style="min-width: 110px;">Observaciones</th>
             </tr>
           </thead>
           <tbody>
@@ -378,7 +378,7 @@ $COM2 = $conexion->query($slqCOMBO2);
                 try {
                   $fechae = new Carbon($f->fecha_ensarte);
                   $semanaEnsarte = $fechae->startOfWeek()->addDays(3)->format('W');
-                  $fechaEnsarteFmt = $fechae->startOfWeek()->addDays(0)->format('d-m-Y');
+                  $fechaEnsarteFmt = $fechae->startOfWeek()->addDays(0)->format('d-m-y');
                 } catch (\Throwable $e) {
                   $fechaEnsarteFmt = htmlspecialchars($f->fecha_ensarte);
                 }
@@ -387,7 +387,7 @@ $COM2 = $conexion->query($slqCOMBO2);
               if (!empty($f->fecha_cosecha) && $f->fecha_cosecha !== '0000-00-00') {
                 try {
                   $fechac = new Carbon($f->fecha_cosecha);
-                  $fechaCosechaFmt = $fechac->startOfWeek()->addDays(2)->format('d-m-Y');
+                  $fechaCosechaFmt = $fechac->startOfWeek()->addDays(2)->format('d-m-y');
                 } catch (\Throwable $e) {
                   $fechaCosechaFmt = htmlspecialchars($f->fecha_cosecha);
                 }
@@ -404,10 +404,10 @@ $COM2 = $conexion->query($slqCOMBO2);
                 <td></td>
                 <td class="fw-semibold text-end pe-2"><?php echo number_format($f->plantas, 0, ',', '.'); ?></td>
                 <td></td>
-                <td><?php echo $fechaEnsarteFmt; ?></td>
+                <td style="white-space: nowrap !important;"><?php echo $fechaEnsarteFmt; ?></td>
                 <td></td>
                 <td><?php echo htmlspecialchars($f->cod_temporada ?? ''); ?></td>
-                <td><?php echo $fechaCosechaFmt; ?></td>
+                <td style="white-space: nowrap !important;"><?php echo $fechaCosechaFmt; ?></td>
                 <td></td>
                 <td></td>
                 <td></td>

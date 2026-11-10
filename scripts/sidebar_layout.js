@@ -1,3 +1,4 @@
+
 /**
  * Inverpalmas 2026 - Modern Collapsible Sidebar Navigation Logic
  * Manages desktop toggle, mobile drawer, live filter, keyboard shortcuts, and DataTables adjustment.
@@ -8,14 +9,23 @@
   // Apply stored preference immediately to prevent flash of uncollapsed layout
   try {
     var isCollapsed = localStorage.getItem('ip_sidebar_collapsed') === '1';
-    if (isCollapsed && window.innerWidth >= 992 && document.body.classList.contains('has-app-sidebar')) {
-      document.body.classList.add('sidebar-collapsed');
+    if (isCollapsed && window.innerWidth >= 992) {
+      document.documentElement.classList.add('sidebar-collapsed');
+      if (document.body && document.body.classList.contains('has-app-sidebar')) {
+        document.body.classList.add('sidebar-collapsed');
+      }
+    } else {
+      document.documentElement.classList.remove('sidebar-collapsed');
+      if (document.body) {
+        document.body.classList.remove('sidebar-collapsed');
+      }
     }
   } catch (e) {
     console.warn('LocalStorage error reading sidebar state:', e);
   }
 
   document.addEventListener('DOMContentLoaded', function() {
+    var htmlEl = document.documentElement;
     var body = document.body;
     var toggleBtn = document.getElementById('sidebarToggleBtn');
     var closeBtn = document.getElementById('sidebarCloseBtn');
@@ -24,6 +34,14 @@
     var searchClear = document.getElementById('sidebarSearchClear');
     var fullscreenBtn = document.getElementById('fullscreenToggleBtn');
 
+    // Synchronize html and body classes on DOMContentLoaded
+    try {
+      var savedCollapsed = localStorage.getItem('ip_sidebar_collapsed') === '1';
+      var shouldCollapse = savedCollapsed && window.innerWidth >= 992 && body.classList.contains('has-app-sidebar');
+      htmlEl.classList.toggle('sidebar-collapsed', shouldCollapse);
+      body.classList.toggle('sidebar-collapsed', shouldCollapse);
+    } catch (e) {}
+
     // Update toggle icon state on load
     function updateToggleIcon() {
       if (!toggleBtn) return;
@@ -31,7 +49,8 @@
       if (!icon) return;
 
       if (window.innerWidth >= 992) {
-        if (body.classList.contains('sidebar-collapsed')) {
+        var collapsedNow = body.classList.contains('sidebar-collapsed') || htmlEl.classList.contains('sidebar-collapsed');
+        if (collapsedNow) {
           icon.textContent = 'menu';
           toggleBtn.setAttribute('title', 'Mostrar menú lateral (Ctrl+B)');
         } else {
@@ -61,8 +80,11 @@
     // Toggle Action
     function toggleSidebar() {
       if (window.innerWidth >= 992) {
-        // Desktop
-        var collapsed = body.classList.toggle('sidebar-collapsed');
+        // Desktop: keep both <html> and <body> classes in sync
+        var isCurrentlyCollapsed = body.classList.contains('sidebar-collapsed') || htmlEl.classList.contains('sidebar-collapsed');
+        var collapsed = !isCurrentlyCollapsed;
+        body.classList.toggle('sidebar-collapsed', collapsed);
+        htmlEl.classList.toggle('sidebar-collapsed', collapsed);
         try {
           localStorage.setItem('ip_sidebar_collapsed', collapsed ? '1' : '0');
         } catch (e) {}

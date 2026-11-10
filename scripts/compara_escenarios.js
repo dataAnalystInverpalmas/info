@@ -331,6 +331,8 @@ var ComparaEscenarios = (function () {
         var fuentes = agrupar(rs, 'fuente').series.map(function (s) { return s.name; }).sort(natural);
         if (fuentes.indexOf(base) === -1) { base = fuentes[0] || ''; }
         if (fuentes.indexOf(comp) === -1 || comp === base) { comp = fuentes.filter(function (f) { return f !== base; })[0] || base; }
+        // Sección "Comparación entre dos escenarios" retirada de la vista: solo se conservan base/comp para el resumen
+        if (!document.getElementById('ceChartDiff')) { return; }
         ['#ceBase', '#ceComp'].forEach(function (id) {
             var $s = $(id).empty();
             fuentes.forEach(function (f) { $s.append(new Option(f, f)); });

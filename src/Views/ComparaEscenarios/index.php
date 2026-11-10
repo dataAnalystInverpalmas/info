@@ -220,25 +220,6 @@
                 <div style="position:relative;height:360px;"><canvas id="ceChart"></canvas></div>
             </div>
 
-            <div class="ce-card" id="ceCardComp">
-                <div class="ce-card-head">
-                    <h5 class="ce-card-title">Comparación entre dos escenarios</h5>
-                    <div class="d-flex align-items-center flex-wrap" style="gap:.5rem;">
-                        <label class="small mb-0 font-weight-bold" for="ceBase">Base</label>
-                        <select id="ceBase" class="form-control form-control-sm" style="width:auto;max-width:200px;"></select>
-                        <span class="material-icons text-muted" style="font-size:1.1rem;">compare_arrows</span>
-                        <label class="small mb-0 font-weight-bold" for="ceComp">Comparar</label>
-                        <select id="ceComp" class="form-control form-control-sm" style="width:auto;max-width:200px;"></select>
-                        <button type="button" class="btn btn-outline-secondary btn-sm" id="ceSwap" title="Invertir"><span class="material-icons" style="font-size:1rem;vertical-align:middle;">swap_horiz</span></button>
-                    </div>
-                </div>
-                <div class="ce-kpis" id="ceCompKpis"></div>
-                <div style="position:relative;height:280px;"><canvas id="ceChartDiff"></canvas></div>
-                <div class="ce-tbl-wrap mt-3" style="max-height:320px;">
-                    <table class="table table-sm table-striped ce-tbl mb-0" id="ceTblComp"></table>
-                </div>
-            </div>
-
             <div class="ce-card">
                 <div class="ce-card-head">
                     <h5 class="ce-card-title" id="cePivotTitle">Pivote semanal</h5>
@@ -295,4 +276,4 @@
         window.CE_CONFIG = { endpoint: base + 'ajax/compara_escenarios.php' };
     })();
 </script>
-<script src="scripts/compara_escenarios.js?v=2"></script>
+<script src="scripts/compara_escenarios.js?v=3"></script>

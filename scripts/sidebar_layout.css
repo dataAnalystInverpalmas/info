@@ -589,6 +589,7 @@ body.sidebar-mobile-open .app-sidebar-backdrop {
 }
 
 @media (min-width: 992px) {
+  html.sidebar-collapsed .topbar-brand-collapsed,
   body.sidebar-collapsed .topbar-brand-collapsed {
     display: inline-flex;
   }

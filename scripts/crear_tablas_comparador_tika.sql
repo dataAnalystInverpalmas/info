@@ -6,9 +6,11 @@
 CREATE TABLE IF NOT EXISTS `tika_modelo` (
     `id` INT NOT NULL,
     `escenario` VARCHAR(255) NOT NULL,
+    `alias` VARCHAR(50) DEFAULT NULL,
     `ruta` VARCHAR(500) DEFAULT NULL,
     `cargado_en` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `cargado_por` VARCHAR(100) DEFAULT NULL,
+    `activo` TINYINT(1) NOT NULL DEFAULT 1,
     PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -50,6 +52,7 @@ CREATE TABLE IF NOT EXISTS `tika_guarde` (
     `finca` VARCHAR(80) NOT NULL,
     `nsg` VARCHAR(40) NOT NULL,
     `cantidad` BIGINT NOT NULL DEFAULT 0,
+    `bajas` BIGINT NOT NULL DEFAULT 0,
     `perdidas` BIGINT NOT NULL DEFAULT 0,
     PRIMARY KEY (`modelo_id`, `semana`, `variedad`, `finca`, `nsg`),
     KEY `idx_tika_gua_mod_sem` (`modelo_id`, `semana`),

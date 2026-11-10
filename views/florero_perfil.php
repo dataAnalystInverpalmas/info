@@ -39,7 +39,12 @@ include_once('funciones/conexion.php');
   .fp-badge { font-size:.7rem; padding:2px 8px; border-radius:10px; color:#fff; }
   .fp-con { background:var(--c2); } .fp-sin { background:var(--c1); }
   .fp-pos { color:#2e7d32; font-weight:700; } .fp-neg { color:#c62828; font-weight:700; }
-  .fp-bar { display:inline-block; height:6px; border-radius:3px; background:var(--c1); vertical-align:middle; margin-left:6px; }
+  .fp-warn { color:#ef6c00; font-weight:700; }
+  .fp-kpi.bad { background:linear-gradient(135deg,#c62828,#8e0000); }
+  .fp-barw { position:relative; display:inline-block; width:66px; height:12px; vertical-align:middle; margin-left:6px; text-align:left; }
+  .fp-bar { position:absolute; left:0; top:3px; height:6px; border-radius:3px; background:var(--c1); }
+  .fp-bar.low { background:#e57373; }
+  .fp-barm { position:absolute; top:0; width:2px; height:12px; background:#c62828; }
   .fp-ins { list-style:none; padding:0; margin:0; }
   .fp-ins li { padding:6px 0 6px 22px; position:relative; border-bottom:1px dashed #e0e6e9; }
   .fp-ins li:before { content:'\25B8'; position:absolute; left:4px; color:var(--c1); }
@@ -56,7 +61,7 @@ include_once('funciones/conexion.php');
   <div class="d-flex flex-wrap align-items-center justify-content-between mb-2">
     <div>
       <h4 class="fp-title">Perfil de Variedades</h4>
-      <div class="fp-sub">Comportamiento de cada variedad en florero: permanencia, causas de fin, evaluación e impacto del viaje.</div>
+      <div class="fp-sub">Comportamiento de cada variedad en florero: permanencia, causas de fin, evaluación e impacto del viaje. <b style="color:#c62828">Meta: 15 días de vida media.</b></div>
     </div>
     <div class="d-flex" style="gap:6px">
       <a href="index.php?report=floreros_diario" class="btn btn-outline-secondary btn-sm" title="Revisión diaria en móvil">

@@ -28,9 +28,16 @@ class ComparadorTikaController extends BaseController
     {
         $this->requireAuth();
 
-        $modelosDisponibles = ComparadorTika::listarModelos(true);
+        $modelosDisponibles = ComparadorTika::listarModelos(true, false);
+        $modelosActivos = array_values(array_filter(
+            $modelosDisponibles,
+            static fn(array $m): bool => (int)($m['activo'] ?? 1) === 1
+        ));
         $redDisponible = ComparadorTika::isNetworkPathAccessible();
         $rutaRed = ComparadorTika::getNetworkBasePath();
+        $rutaDatosRed = ComparadorTika::getNetworkDataPath();
+        $gruposDemanda = ComparadorTika::listarGruposDemanda();
+        $archivosDemandaRed = ComparadorTika::listarArchivosDemandaRed();
 
         // Modelos solicitados por URL (?modelos=547,548)
         $modelosParam = trim((string)$this->get('modelos', ''));
@@ -45,36 +52,63 @@ class ComparadorTikaController extends BaseController
             $modelosSeleccionados = array_values(array_unique($modelosSeleccionados));
         }
 
-        // Si no se especificaron modelos en la URL, preseleccionar hasta los 2 más recientes cargados
-        if (empty($modelosSeleccionados) && !empty($modelosDisponibles)) {
-            $idsCargados = array_column($modelosDisponibles, 'id');
+        // Si no se especificaron modelos en la URL, preseleccionar hasta los 2 más recientes activos
+        if (empty($modelosSeleccionados) && !empty($modelosActivos)) {
+            $idsCargados = array_column($modelosActivos, 'id');
             // Ordenar ascendente para que el menor sea base por defecto (ej. 547 y 548)
             $slice = array_slice($idsCargados, 0, min(2, count($idsCargados)));
             sort($slice, SORT_NUMERIC);
             $modelosSeleccionados = $slice;
         }
 
+        // Grupo de demanda solicitado por URL (?demanda=demanda_27-28v7_S1S2)
+        $demandaParam = trim((string)$this->get('demanda', ''));
+        $nombresGrupos = array_column($gruposDemanda, 'grupo');
+        if ($demandaParam !== '' && in_array($demandaParam, $nombresGrupos, true)) {
+            $grupoDemandaSeleccionado = $demandaParam;
+        } elseif (!empty($nombresGrupos)) {
+            $grupoDemandaSeleccionado = (string)$nombresGrupos[0];
+        } else {
+            $grupoDemandaSeleccionado = ComparadorTika::DEFAULT_GRUPO_DEMANDA;
+        }
+
         $datosIniciales = !empty($modelosSeleccionados)
-            ? ComparadorTika::obtenerDatosComparador($modelosSeleccionados)
+            ? ComparadorTika::obtenerDatosComparador($modelosSeleccionados, $grupoDemandaSeleccionado)
             : null;
 
         $this->render('ComparadorTika/index', [
-            'modelosDisponibles'   => $modelosDisponibles,
-            'modelosSeleccionados' => $modelosSeleccionados,
-            'datosIniciales'       => $datosIniciales,
-            'redDisponible'        => $redDisponible,
-            'rutaRed'              => $rutaRed,
-            'abrirModalImportar'   => ($this->get('report') === 'importar_tika' || $this->get('importar') === '1'),
+            'modelosDisponibles'       => $modelosDisponibles,
+            'modelosSeleccionados'     => $modelosSeleccionados,
+            'gruposDemanda'            => $gruposDemanda,
+            'grupoDemandaSeleccionado' => $grupoDemandaSeleccionado,
+            'archivosDemandaRed'       => $archivosDemandaRed,
+            'datosIniciales'           => $datosIniciales,
+            'redDisponible'            => $redDisponible,
+            'rutaRed'                  => $rutaRed,
+            'rutaDatosRed'             => $rutaDatosRed,
+            'abrirModalImportar'       => ($this->get('report') === 'importar_tika' || $this->get('importar') === '1'),
         ]);
     }
 
     /**
-     * GET /api/tika/modelos
-     * Lista los modelos cargados en la base de datos (id, escenario, fecha y totales).
+     * GET / POST /api/tika/modelos
+     * GET: Lista los modelos cargados en la base de datos (id, escenario, fecha, activo y totales).
+     * POST: Cambia el estado activo/inactivo de un modelo.
      */
     public function apiModelos(): void
     {
         $this->requireAuth();
+
+        if ($this->isPost()) {
+            $input = $this->jsonInput();
+            $modo = (string)($this->input('modo', $input['modo'] ?? ''));
+            if ($modo === 'alias_modelo' || isset($_POST['alias']) || isset($input['alias'])) {
+                $this->apiAliasModelo();
+                return;
+            }
+            $this->apiEstadoModelo();
+            return;
+        }
 
         if (!$this->isGet()) {
             $this->jsonError('Método no permitido', 405);
@@ -82,7 +116,8 @@ class ComparadorTikaController extends BaseController
 
         try {
             $conTotales = $this->get('totales', '1') !== '0';
-            $modelos = ComparadorTika::listarModelos($conTotales);
+            $soloActivos = $this->get('solo_activos', '0') === '1';
+            $modelos = ComparadorTika::listarModelos($conTotales, $soloActivos);
             $this->sendCompressedJson($modelos, 200);
         } catch (Throwable $e) {
             $this->jsonError('Error al listar modelos Tika: ' . $e->getMessage(), 500);
@@ -90,7 +125,77 @@ class ComparadorTikaController extends BaseController
     }
 
     /**
-     * GET /api/tika/comparador?modelos=547,499,548
+     * POST /api/tika/modelos (o ?modo=estado_modelo)
+     * Marca un modelo como activo (1) o inactivo (0) para ocultarlo o mostrarlo al cargar comparaciones.
+     */
+    public function apiEstadoModelo(): void
+    {
+        $this->requireAuth();
+
+        if (!$this->isPost()) {
+            $this->jsonError('Método no permitido. Use POST.', 405);
+        }
+
+        $input = $this->jsonInput();
+        $rawId = trim((string)($this->post('modelo_id', $input['modelo_id'] ?? $this->post('id', $input['id'] ?? ''))));
+        if ($rawId === '' || !ctype_digit($rawId) || (int)$rawId <= 0) {
+            $this->jsonError('Debe indicar un ID de modelo válido.', 400);
+        }
+        $modeloId = (int)$rawId;
+
+        $rawActivo = $this->post('activo', $input['activo'] ?? '0');
+        $activo = in_array((string)$rawActivo, ['1', 'true', 'si', 'on'], true);
+
+        try {
+            ComparadorTika::cambiarEstadoModelo($modeloId, $activo);
+            $estadoLabel = $activo ? 'activo' : 'inactivo';
+            $this->jsonSuccess([
+                'modelo_id' => $modeloId,
+                'activo'    => $activo ? 1 : 0,
+                'modelos'   => ComparadorTika::listarModelos(true, false),
+            ], "Modelo {$modeloId} marcado como {$estadoLabel}.");
+        } catch (Throwable $e) {
+            $this->jsonError('Error al actualizar el estado del modelo: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * POST /api/tika/modelos (con modo=alias_modelo)
+     * Actualiza o limpia el alias corto personalizado de un modelo en BD.
+     */
+    public function apiAliasModelo(): void
+    {
+        $this->requireAuth();
+
+        if (!$this->isPost()) {
+            $this->jsonError('Método no permitido. Use POST.', 405);
+        }
+
+        $input = $this->jsonInput();
+        $rawId = trim((string)($this->post('modelo_id', $input['modelo_id'] ?? $this->post('id', $input['id'] ?? ''))));
+        if ($rawId === '' || !ctype_digit($rawId) || (int)$rawId <= 0) {
+            $this->jsonError('Debe indicar un ID de modelo válido.', 400);
+        }
+        $modeloId = (int)$rawId;
+        $rawAlias = (string)($this->post('alias', $input['alias'] ?? ''));
+
+        try {
+            $savedAlias = ComparadorTika::actualizarAliasModelo($modeloId, $rawAlias);
+            $msg = $savedAlias !== ''
+                ? "Alias del modelo {$modeloId} actualizado a '{$savedAlias}'."
+                : "Alias personalizado del modelo {$modeloId} restablecido a automático.";
+            $this->jsonSuccess([
+                'modelo_id' => $modeloId,
+                'alias'     => $savedAlias,
+                'modelos'   => ComparadorTika::listarModelos(true, false),
+            ], $msg);
+        } catch (Throwable $e) {
+            $this->jsonError('Error al actualizar el alias del modelo: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * GET /api/tika/comparador?modelos=547,499,548&demanda=demanda_27-28v7_S1S2
      * Devuelve JSON con la estructura exacta esperada por DATOS en el comparador.
      */
     public function apiComparador(): void
@@ -122,8 +227,10 @@ class ComparadorTikaController extends BaseController
             }
         }
 
+        $grupoDemanda = trim((string)$this->get('demanda', ''));
+
         try {
-            $datos = ComparadorTika::obtenerDatosComparador($ids);
+            $datos = ComparadorTika::obtenerDatosComparador($ids, $grupoDemanda !== '' ? $grupoDemanda : null);
             $this->sendCompressedJson($datos, 200);
         } catch (Throwable $e) {
             $this->jsonError('Error al obtener datos del comparador: ' . $e->getMessage(), 500);
@@ -132,7 +239,7 @@ class ComparadorTikaController extends BaseController
 
     /**
      * POST /api/tika/importar
-     * Importa uno o varios modelos desde la ruta de red o mediante subida de los 6 CSV.
+     * Importa uno o varios modelos (desde red o 6 CSV) o un grupo de demanda (desde red o CSV subido).
      */
     public function apiImportar(): void
     {
@@ -160,6 +267,52 @@ class ComparadorTikaController extends BaseController
         $modo = (string)($this->input('modo', $input['modo'] ?? 'red'));
 
         try {
+            if ($modo === 'estado_modelo') {
+                $this->apiEstadoModelo();
+                return;
+            }
+            if ($modo === 'alias_modelo') {
+                $this->apiAliasModelo();
+                return;
+            }
+
+            if ($modo === 'demanda_red') {
+                $archivo = trim((string)($this->post('archivo', $input['archivo'] ?? '')));
+                if ($archivo === '') {
+                    $this->jsonError('Debe seleccionar un archivo CSV de demanda de la carpeta de red.', 400);
+                }
+                $grupoOverride = trim((string)($this->post('grupo_demanda', $input['grupo_demanda'] ?? '')));
+                $gruposImportados = ComparadorTika::importDemandaFromNetwork(
+                    $archivo,
+                    $grupoOverride !== '' ? $grupoOverride : null
+                );
+                $nombres = implode(', ', array_column($gruposImportados, 'grupo'));
+                $this->jsonSuccess([
+                    'tipo'              => 'demanda',
+                    'grupos_importados' => $gruposImportados,
+                    'grupos_demanda'    => ComparadorTika::listarGruposDemanda(),
+                ], "Grupo de demanda '{$nombres}' cargado correctamente desde la red.");
+            }
+
+            if ($modo === 'demanda_archivo') {
+                if (empty($_FILES['csv_demanda']) || (int)($_FILES['csv_demanda']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+                    $code = (int)($_FILES['csv_demanda']['error'] ?? UPLOAD_ERR_NO_FILE);
+                    $this->jsonError("Debe seleccionar un archivo CSV de demanda válido (código {$code}).", 400);
+                }
+                $tmpPath = (string)$_FILES['csv_demanda']['tmp_name'];
+                $grupoOverride = trim((string)($this->post('grupo_demanda', $input['grupo_demanda'] ?? '')));
+                $gruposImportados = ComparadorTika::importDemandaFromFile(
+                    $tmpPath,
+                    $grupoOverride !== '' ? $grupoOverride : null
+                );
+                $nombres = implode(', ', array_column($gruposImportados, 'grupo'));
+                $this->jsonSuccess([
+                    'tipo'              => 'demanda',
+                    'grupos_importados' => $gruposImportados,
+                    'grupos_demanda'    => ComparadorTika::listarGruposDemanda(),
+                ], "Grupo de demanda '{$nombres}' cargado correctamente desde el archivo CSV.");
+            }
+
             if ($modo === 'archivos' || !empty($_FILES)) {
                 $modeloIdRaw = trim((string)($this->input('modelo_id', $input['modelo_id'] ?? '')));
                 if ($modeloIdRaw === '' || !ctype_digit($modeloIdRaw) || (int)$modeloIdRaw <= 0) {

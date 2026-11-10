@@ -29,8 +29,8 @@
 	<link href="scripts/fonts/inter.css" rel="stylesheet">
 	<link href="scripts/fonts/material-icons.css" rel="stylesheet">
 	<link href="scripts/minimal_premium.css" rel="stylesheet" media="screen" type="text/css">
-	<link href="scripts/sidebar_layout.css?v=4" rel="stylesheet" media="screen" type="text/css">
-	<script src="scripts/sidebar_layout.js?v=4" defer></script>
+	<link href="scripts/sidebar_layout.css?v=5" rel="stylesheet" media="screen" type="text/css">
+	<script src="scripts/sidebar_layout.js?v=5" defer></script>
 	<script>
 		// Evitar FOUC cuando el menú está colapsado
 		(function() {
