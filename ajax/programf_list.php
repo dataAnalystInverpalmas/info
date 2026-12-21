@@ -1,63 +1,106 @@
 <?php
 require_once dirname(__DIR__) . '/funciones/conexion.php';
 
-// filtros opcionales enviados por GET
+use App\Helpers\Database;
+
+header('Content-Type: application/json; charset=utf-8');
+
+// Filtros opcionales enviados por GET
 $programa = isset($_GET['programa']) && $_GET['programa'] !== '' ? (int)$_GET['programa'] : null;
-$estado = isset($_GET['estado']) && $_GET['estado'] !== '' ? $conexion->real_escape_string($_GET['estado']) : null;
-$variedad = isset($_GET['variedad']) && trim($_GET['variedad']) !== '' ? $conexion->real_escape_string(trim($_GET['variedad'])) : null;
-$temporada = isset($_GET['temporada']) && $_GET['temporada'] !== '' ? trim($_GET['temporada']) : null;
-$producto = isset($_GET['producto']) && $_GET['producto'] !== '' ? $conexion->real_escape_string($_GET['producto']) : null;
-$finca = isset($_GET['finca']) && $_GET['finca'] !== '' ? $conexion->real_escape_string($_GET['finca']) : null;
+$estado = isset($_GET['estado']) && $_GET['estado'] !== '' ? trim((string)$_GET['estado']) : null;
+$variedad = isset($_GET['variedad']) && trim((string)$_GET['variedad']) !== '' ? trim((string)$_GET['variedad']) : null;
+$temporada = isset($_GET['temporada']) && trim((string)$_GET['temporada']) !== '' ? trim((string)$_GET['temporada']) : null;
+$producto = isset($_GET['producto']) && $_GET['producto'] !== '' ? trim((string)$_GET['producto']) : null;
+$finca = isset($_GET['finca']) && $_GET['finca'] !== '' ? trim((string)$_GET['finca']) : null;
 $bloque = isset($_GET['bloque']) && $_GET['bloque'] !== '' ? (int)$_GET['bloque'] : null;
 $ciclo = isset($_GET['ciclo']) && $_GET['ciclo'] !== '' ? (int)$_GET['ciclo'] : null;
-$adicional = isset($_GET['adicional']) && $_GET['adicional'] !== '' ? $conexion->real_escape_string($_GET['adicional']) : null;
-$fecha_inicio = isset($_GET['fecha_inicio']) && $_GET['fecha_inicio'] !== '' ? $_GET['fecha_inicio'] : null;
-$fecha_fin = isset($_GET['fecha_fin']) && $_GET['fecha_fin'] !== '' ? $_GET['fecha_fin'] : null;
-$semana_siembra = isset($_GET['semana_siembra']) && $_GET['semana_siembra'] !== '' ? $conexion->real_escape_string($_GET['semana_siembra']) : null;
-$color = isset($_GET['color']) && $_GET['color'] !== '' ? $conexion->real_escape_string($_GET['color']) : null;
+$adicional = isset($_GET['adicional']) && $_GET['adicional'] !== '' ? trim((string)$_GET['adicional']) : null;
+$color = isset($_GET['color']) && trim((string)$_GET['color']) !== '' ? trim((string)$_GET['color']) : null;
 
-$sql = "SELECT id, programa, producto, variedad, temporada_obj, plantas, finca, bloque, ncamas, ciclo, fecha_siembra, fecha_pico, ferradica, adicional, estado, COALESCE(color, (SELECT v.color FROM varieties v WHERE TRIM(v.nombre) = TRIM(programf.variedad))) AS color FROM programf";
+$semana_desde = isset($_GET['semana_siembra_desde']) ? preg_replace('/\D/', '', (string)$_GET['semana_siembra_desde']) : '';
+$semana_hasta = isset($_GET['semana_siembra_hasta']) ? preg_replace('/\D/', '', (string)$_GET['semana_siembra_hasta']) : '';
+$semana_siembra = isset($_GET['semana_siembra']) ? preg_replace('/\D/', '', (string)$_GET['semana_siembra']) : '';
+
+$sql = "SELECT id, programa, producto, variedad, temporada_obj, plantas, finca, bloque, ncamas, ciclo, fecha_siembra, fecha_pico, ferradica, adicional, estado, COALESCE(color, (SELECT v.color FROM varieties v WHERE TRIM(v.nombre) = TRIM(programf.variedad) LIMIT 1)) AS color FROM programf";
 $where = [];
-if($programa !== null){ $where[] = "programa = " . $programa; }
-if($estado !== null){ $where[] = "estado = '" . $estado . "'"; }
-if($variedad !== null){ $where[] = "TRIM(variedad) = '" . $variedad . "'"; }
-if($temporada !== null){
-    $temporadas = array_filter(array_map(function($item){ return trim($item); }, preg_split('/[,;\n]/', $temporada)), function($item){ return $item !== ''; });
-    if(!empty($temporadas)){
+$params = [];
+
+if ($programa !== null) {
+    $where[] = "programa = ?";
+    $params[] = $programa;
+}
+if ($estado !== null) {
+    $where[] = "estado = ?";
+    $params[] = $estado;
+}
+if ($variedad !== null) {
+    $where[] = "TRIM(variedad) = ?";
+    $params[] = $variedad;
+}
+if ($temporada !== null) {
+    $temporadas = array_filter(
+        array_map(static fn($item) => trim($item), preg_split('/[,;\n]/', $temporada)),
+        static fn($item) => $item !== ''
+    );
+    if (!empty($temporadas)) {
         $or = [];
-        foreach($temporadas as $tmp){
-            $tmpNorm = strtoupper(trim($tmp));
-            $or[] = "UPPER(TRIM(temporada_obj)) = '" . $conexion->real_escape_string($tmpNorm) . "'";
+        foreach ($temporadas as $tmp) {
+            $or[] = "UPPER(TRIM(temporada_obj)) = ?";
+            $params[] = strtoupper($tmp);
         }
         $where[] = '(' . implode(' OR ', $or) . ')';
     }
 }
-if($producto !== null){ $where[] = "producto LIKE '%" . $producto . "%'"; }
-if($finca !== null){ $where[] = "finca LIKE '%" . $finca . "%'"; }
-if($bloque !== null){ $where[] = "bloque = " . $bloque; }
-if($ciclo !== null){ $where[] = "ciclo = " . $ciclo; }
-if($adicional !== null){ $where[] = "adicional = '" . $adicional . "'"; }
-if($fecha_inicio !== null){ $where[] = "DATE(fecha_siembra) >= '" . $conexion->real_escape_string($fecha_inicio) . "'"; }
-if($fecha_fin !== null){ $where[] = "DATE(fecha_siembra) <= '" . $conexion->real_escape_string($fecha_fin) . "'"; }
-if($semana_siembra !== null && strlen($semana_siembra) === 4){
-    $where[] = "DATE_FORMAT(fecha_siembra, '%y%v') = " . (int)$semana_siembra;
+if ($producto !== null) {
+    $where[] = "producto LIKE ?";
+    $params[] = '%' . $producto . '%';
 }
-if($color !== null){
-    $colorNorm = strtoupper(trim($color));
-    $where[] = "(UPPER(TRIM(COALESCE(color, (SELECT distinct color FROM programf)))) = '" . $conexion->real_escape_string($colorNorm) . "')";
+if ($finca !== null) {
+    $where[] = "finca LIKE ?";
+    $params[] = '%' . $finca . '%';
 }
-if(count($where) > 0){ $sql .= " WHERE " . implode(' AND ', $where); }
+if ($bloque !== null) {
+    $where[] = "bloque = ?";
+    $params[] = $bloque;
+}
+if ($ciclo !== null) {
+    $where[] = "ciclo = ?";
+    $params[] = $ciclo;
+}
+if ($adicional !== null) {
+    $where[] = "adicional = ?";
+    $params[] = $adicional;
+}
+
+if (strlen($semana_desde) === 4) {
+    $where[] = "YEARWEEK(fecha_siembra, 3) >= ?";
+    $params[] = 200000 + (int)$semana_desde;
+}
+if (strlen($semana_hasta) === 4) {
+    $where[] = "YEARWEEK(fecha_siembra, 3) <= ?";
+    $params[] = 200000 + (int)$semana_hasta;
+}
+if (strlen($semana_desde) !== 4 && strlen($semana_hasta) !== 4 && strlen($semana_siembra) === 4) {
+    $where[] = "YEARWEEK(fecha_siembra, 3) = ?";
+    $params[] = 200000 + (int)$semana_siembra;
+}
+
+if ($color !== null) {
+    $where[] = "UPPER(TRIM(COALESCE(NULLIF(TRIM(color), ''), (SELECT v.color FROM varieties v WHERE TRIM(v.nombre) = TRIM(programf.variedad) LIMIT 1)))) = ?";
+    $params[] = strtoupper($color);
+}
+
+if (count($where) > 0) {
+    $sql .= " WHERE " . implode(' AND ', $where);
+}
 
 $sql .= " ORDER BY programa DESC, fecha_siembra ASC";
 
-$result = $conexion->query($sql);
-$data = [];
-if($result){
-    while($row = $result->fetch_assoc()){
-        $data[] = $row;
-    }
+try {
+    $data = Database::fetchAll($sql, $params);
+} catch (\Throwable $e) {
+    error_log('programf_list error: ' . $e->getMessage());
+    $data = [];
 }
 
 echo json_encode(['data' => $data]);
-
-?>

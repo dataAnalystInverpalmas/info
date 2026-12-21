@@ -127,18 +127,13 @@
 
                         <div class="row-compact mb-2">
                             <div class="form-section">
-                                <label class="filter-label" for="ff_fecha_inicio">Fecha inicio</label>
-                                <input type="date" id="ff_fecha_inicio" class="form-control">
+                                <label class="filter-label" for="ff_semana_siembra_desde">Sem. Desde (YYWW)</label>
+                                <input type="text" id="ff_semana_siembra_desde" class="form-control" placeholder="ej: 2601" maxlength="4" inputmode="numeric">
                             </div>
                             <div class="form-section">
-                                <label class="filter-label" for="ff_fecha_fin">Fecha fin</label>
-                                <input type="date" id="ff_fecha_fin" class="form-control">
+                                <label class="filter-label" for="ff_semana_siembra_hasta">Sem. Hasta (YYWW)</label>
+                                <input type="text" id="ff_semana_siembra_hasta" class="form-control" placeholder="ej: 2610" maxlength="4" inputmode="numeric">
                             </div>
-                        </div>
-
-                        <div class="filter-group mb-2">
-                            <label class="filter-label" for="ff_semana_siembra">Semana Siembra (YYWW)</label>
-                            <input type="text" id="ff_semana_siembra" class="form-control" placeholder="ej: 2601" maxlength="4">
                         </div>
 
                         <div class="filter-group mb-2">
@@ -331,7 +326,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-<script src="scripts/programsf.js?v=5"></script>
+<script src="scripts/programsf.js?v=6"></script>
 
 <script>
 $(function(){

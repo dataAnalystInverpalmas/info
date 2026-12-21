@@ -67,7 +67,8 @@ $(document).ready(function(){
                 d.color = $('#f_color').val() || '';
                 d.ciclo = $('#f_ciclo').val() || '';
                 d.adicional = $('#f_adicional').val() || '';
-                d.semana_siembra = $('#f_semana_siembra').val() || '';
+                d.semana_siembra_desde = ($('#f_semana_siembra_desde').val() || '').trim();
+                d.semana_siembra_hasta = ($('#f_semana_siembra_hasta').val() || '').trim();
             }
         },
         footerCallback: function(row, data, start, end, display){
@@ -184,6 +185,12 @@ $(document).ready(function(){
         $('#programModal').modal('show');
     });
 
+    $('#f_semana_siembra_desde, #f_semana_siembra_hasta').on('input', function(){
+        this.value = this.value.replace(/\D/g, '').slice(0, 4);
+    }).on('keypress', function(e){
+        if(e.which === 13){ table.ajax.reload(); }
+    });
+
     // filtro: recargar tabla con filtros
     $('#btnFilter').on('click', function(){
         table.ajax.reload();
@@ -198,7 +205,8 @@ $(document).ready(function(){
         $('#f_color').val('').trigger('change');
         $('#f_ciclo').val('');
         $('#f_adicional').val('');
-        $('#f_semana_siembra').val('');
+        $('#f_semana_siembra_desde').val('');
+        $('#f_semana_siembra_hasta').val('');
         reloadCombos();
         table.ajax.reload();
     });

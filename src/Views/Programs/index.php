@@ -134,9 +134,15 @@
                             </select>
                         </div>
 
-                        <div class="filter-group mb-3">
-                            <label class="filter-label" for="f_semana_siembra">Semana Siembra (YYWW)</label>
-                            <input type="text" id="f_semana_siembra" class="form-control" placeholder="ej: 2601" maxlength="4">
+                        <div class="row-compact mb-3">
+                            <div class="form-section">
+                                <label class="filter-label" for="f_semana_siembra_desde">Sem. Desde (YYWW)</label>
+                                <input type="text" id="f_semana_siembra_desde" class="form-control" placeholder="ej: 2601" maxlength="4" inputmode="numeric">
+                            </div>
+                            <div class="form-section">
+                                <label class="filter-label" for="f_semana_siembra_hasta">Sem. Hasta (YYWW)</label>
+                                <input type="text" id="f_semana_siembra_hasta" class="form-control" placeholder="ej: 2610" maxlength="4" inputmode="numeric">
+                            </div>
                         </div>
 
                         <div class="d-flex" style="gap: 8px;">
@@ -332,7 +338,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-<script src="scripts/programs.js?v=2"></script>
+<script src="scripts/programs.js?v=3"></script>
 
 <script>
 // Sugerir cantidad_pedida = ncamas * 960 cuando cambie ncamas
