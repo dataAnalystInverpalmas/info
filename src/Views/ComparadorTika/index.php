@@ -690,7 +690,7 @@
   </section>
 
   <div class="tika-footer">
-    <div>Producción = suma de proy1-3 (tallos por semana de producción); "Nuevas siembras" son las filas cuyo origen es el escenario y "Existentes" las de origen Planeado. Demanda (<code>informes.tika_demanda</code>) y Salvamento son globales y no filtran por finca.</div>
+    <div>Producción = suma de proy1-3 (tallos por semana de producción); "Nuevas siembras" son las filas cuyo origen es el escenario y "Existentes" las de origen Planeado. % Flor guardada = Guarde / Producción proyectada; % Bajas + pérdidas = (Bajas + Pérdidas en guarde) / Producción proyectada. Demanda (<code>informes.tika_demanda</code>) y Salvamento son globales y no filtran por finca.</div>
   </div>
 </div>
 
@@ -960,6 +960,10 @@
   const COLORES = ["--s1","--s2","--s3","--s4","--s5"];
   const fmt = new Intl.NumberFormat("es-CO",{maximumFractionDigits:0});
   const fmtPct = new Intl.NumberFormat("es-CO",{style:"percent",maximumFractionDigits:1,signDisplay:"exceptZero"});
+  const fmtPctVal = new Intl.NumberFormat("es-CO",{style:"percent",minimumFractionDigits:2,maximumFractionDigits:2});
+  const fmtPctAxis = new Intl.NumberFormat("es-CO",{style:"percent",maximumFractionDigits:1});
+  const fmtPp = new Intl.NumberFormat("es-CO",{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:"exceptZero"});
+  const fmtPpAxis = new Intl.NumberFormat("es-CO",{maximumFractionDigits:1,signDisplay:"exceptZero"});
   const $id = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const cssVar = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -976,6 +980,8 @@
     base:null,
     tab:"esq",
     modo:"val",
+    bpTipo:"all",
+    bpModo:"val",
     flor:"",
     color:"",
     finca:"",
@@ -986,12 +992,9 @@
     dim:"Variedad",
     orden:{col:1,asc:false}
   };
-  try{
-    const t=localStorage.getItem("tika.tab"); if(t) st.tab=t;
-    const ua=localStorage.getItem("tika.usarAlias"); if(ua!==null) st.usarAlias = ua !== "0";
-  }catch(e){}
 
-  // Filas: esq [s,v,f,ciclo,q] · prod [s,v,f,nuevo,q] · guarde [s,v,f,nsg,q,perd] · salv [s,v,submercado,q] · demanda.rows [s,v,q]
+  // Filas: esq [s,v,f,ciclo,q] · prod [s,v,f,nuevo,q] · guarde [s,v,f,nsg,q,perd,bajas] · salv [s,v,submercado,q] · demanda.rows [s,v,q]
+  const BASE_KEYS = ["esq","prod","guarde","salv"];
   const DS = {
     esq:{label:"Esquejes", titulo:"Esquejes a sembrar por semana de siembra", unidad:"esquejes", finca:true, conDemanda:false,
       sub:{name:"Ciclo", opts:m=>["1","2"], test:(r,m,v)=>String(r[3])===v},
@@ -1002,11 +1005,46 @@
     guarde:{label:"Guarde", titulo:"Inventario en guarde (tallos) por semana", unidad:"tallos", finca:true, conDemanda:false,
       sub:{name:"NSG", opts:m=>m.nsg, test:(r,m,v)=>m.nsg[r[3]]===v},
       dims:{Variedad:(r,m)=>m.vars[r[1]], Flor:(r,m)=>m.vflor[r[1]], Color:(r,m)=>m.vcolor[r[1]], Finca:(r,m)=>m.fincas[r[2]], NSG:(r,m)=>m.nsg[r[3]]}},
+    pct_guarde:{label:"% Flor guardada", titulo:"Porcentaje de flor guardada (Guarde / Producción proyectada) por semana", unidad:"%", finca:true, conDemanda:false, sourceKey:"guarde",
+      sub:{name:"NSG", opts:m=>m.nsg, test:(r,m,v)=>m.nsg[r[3]]===v},
+      dims:{Variedad:(r,m)=>m.vars[r[1]], Flor:(r,m)=>m.vflor[r[1]], Color:(r,m)=>m.vcolor[r[1]], Finca:(r,m)=>m.fincas[r[2]], NSG:(r,m)=>m.nsg[r[3]]}},
+    bajas_perd:{label:"Bajas + pérdidas", titulo:"Bajas + pérdidas en guarde por semana", unidad:"tallos", finca:true, conDemanda:false, sourceKey:"guarde",
+      sub:{name:"NSG", opts:m=>m.nsg, test:(r,m,v)=>m.nsg[r[3]]===v},
+      dims:{Variedad:(r,m)=>m.vars[r[1]], Flor:(r,m)=>m.vflor[r[1]], Color:(r,m)=>m.vcolor[r[1]], Finca:(r,m)=>m.fincas[r[2]], NSG:(r,m)=>m.nsg[r[3]]}},
     salv:{label:"Salvamento", titulo:"Salvamento (tallos) por semana", unidad:"tallos", finca:false, conDemanda:true, qi:3,
       sub:{name:"Submercado", opts:m=>m.subs, test:(r,m,v)=>m.subs[r[2]]===v},
       dims:{Variedad:(r,m)=>m.vars[r[1]], Flor:(r,m)=>m.vflor[r[1]], Color:(r,m)=>m.vcolor[r[1]], Submercado:(r,m)=>m.subs[r[2]]}},
   };
-  const qOf = (k,r) => k==="salv" ? r[3] : r[4];
+  try{
+    const t=localStorage.getItem("tika.tab"); if(t && DS[t]) st.tab=t;
+    const ua=localStorage.getItem("tika.usarAlias"); if(ua!==null) st.usarAlias = ua !== "0";
+  }catch(e){}
+
+  const sourceKeyOf = k => DS[k]?.sourceKey || k;
+  const esTabPct = k => k==="pct_guarde" || (k==="bajas_perd" && st.bpModo==="pct");
+  const bpTipoLabel = () => st.bpTipo==="bajas" ? "Bajas" : (st.bpTipo==="perd" ? "Pérdidas" : "Bajas + pérdidas");
+  const tituloTab = k => {
+    if(k==="pct_guarde"){
+      const nsgSel = st.sub.pct_guarde ? ` (${st.sub.pct_guarde})` : "";
+      return `Porcentaje de flor guardada${nsgSel} (Guarde / Producción proyectada) por semana`;
+    }
+    if(k==="bajas_perd"){
+      const lbl = bpTipoLabel();
+      return st.bpModo==="pct"
+        ? `% ${lbl} sobre producción proyectada por semana`
+        : `${lbl} en guarde (tallos) por semana`;
+    }
+    return DS[k]?.titulo || "";
+  };
+  const qOf = (k,r) => {
+    if(k==="salv") return r[3];
+    if(k==="bajas_perd"){
+      if(st.bpTipo==="bajas") return r[6]||0;
+      if(st.bpTipo==="perd") return r[5]||0;
+      return (r[5]||0) + (r[6]||0);
+    }
+    return r[4];
+  };
 
   function prepararModelo(m){
     m.id = String(m.id);
@@ -1014,7 +1052,9 @@
     m.vflor = m.vars.map(v => (st.infoVar[v]||[])[0] || "SIN FLOR");
     m.vcolor = m.vars.map(v => (st.infoVar[v]||[])[1] || "SIN COLOR");
     m.cob = {};
-    for(const k in DS){ let a=Infinity,b=-Infinity; for(const r of m[k]){ if(r[0]<a)a=r[0]; if(r[0]>b)b=r[0]; } m.cob[k]=[a,b]; }
+    for(const k of BASE_KEYS){ let a=Infinity,b=-Infinity; for(const r of m[k]){ if(r[0]<a)a=r[0]; if(r[0]>b)b=r[0]; } m.cob[k]=[a,b]; }
+    m.cob.pct_guarde = [Math.max(m.cob.guarde[0], m.cob.prod[0]), Math.min(m.cob.guarde[1], m.cob.prod[1])];
+    m.cob.bajas_perd = m.cob.guarde;
     return m;
   }
 
@@ -1150,7 +1190,7 @@
   }
 
   function semanasTodas(){
-    const s=new Set(); for(const m of st.modelos) for(const k in DS) for(const r of m[k]) s.add(r[0]);
+    const s=new Set(); for(const m of st.modelos) for(const k of BASE_KEYS) for(const r of m[k]) s.add(r[0]);
     return [...s].sort((a,b)=>a-b);
   }
 
@@ -1325,9 +1365,26 @@
     });
 
     const d=DS[st.tab];
-    let subs=[...new Map(st.modelos.flatMap(m=>d.sub.opts(m).map(o=>Array.isArray(o)?o:[o,o]))).entries()];
-    $id("subCtl").innerHTML = `<label class="f"><span>${d.sub.name}</span><select id="subSel"><option value="">Todos</option>${subs.map(([v,l])=>`<option value="${esc(v)}" ${st.sub[st.tab]===v?"selected":""}>${esc(l)}</option>`).join("")}</select></label>`;
-    $id("subSel").onchange=e=>{ st.sub[st.tab]=e.target.value; render(); };
+    const subParts=[];
+    if(d.sub){
+      let subs=[...new Map(st.modelos.flatMap(m=>d.sub.opts(m).map(o=>Array.isArray(o)?o:[o,o]))).entries()];
+      subParts.push(`<label class="f"><span>${d.sub.name}</span><select id="subSel"><option value="">Todos</option>${subs.map(([v,l])=>`<option value="${esc(v)}" ${st.sub[st.tab]===v?"selected":""}>${esc(l)}</option>`).join("")}</select></label>`);
+    }
+    if(st.tab==="bajas_perd"){
+      subParts.push(`<label class="f"><span>Tipo</span><select id="bpTipoSel"><option value="all" ${st.bpTipo==="all"?"selected":""}>Bajas + pérdidas</option><option value="bajas" ${st.bpTipo==="bajas"?"selected":""}>Solo bajas</option><option value="perd" ${st.bpTipo==="perd"?"selected":""}>Solo pérdidas</option></select></label>`);
+      subParts.push(`<div class="f"><span>Unidad</span><div class="seg" id="bpModoSeg"><button type="button" data-v="val" aria-pressed="${st.bpModo==="val"}">Tallos</button><button type="button" data-v="pct" aria-pressed="${st.bpModo==="pct"}">% s/ Prod.</button></div></div>`);
+    }
+    $id("subCtl").innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:end">${subParts.join("")}</div>`;
+    if($id("subSel")) $id("subSel").onchange=e=>{ st.sub[st.tab]=e.target.value; render(); };
+    if($id("bpTipoSel")) $id("bpTipoSel").onchange=e=>{ st.bpTipo=e.target.value; render(); };
+    if($id("bpModoSeg")){
+      $id("bpModoSeg").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+        st.bpModo=b.dataset.v;
+        construirControles();
+        renderSerie();
+        renderDesglose();
+      });
+    }
     $id("dim").innerHTML = Object.keys(d.dims).map(x=>`<option ${x===st.dim?"selected":""}>${x}</option>`).join("");
 
     const btnModoDem = $id("btnModoDem");
@@ -1349,7 +1406,7 @@
     e.target.value=st.variedad;
     render();
   };
-  $id("limpiar").onclick=()=>{ const s=semanasTodas(); Object.assign(st,{flor:"",color:"",finca:"",variedad:"",sIni:s[0],sFin:s[s.length-1],sub:{}}); construirControles(); render(); };
+  $id("limpiar").onclick=()=>{ const s=semanasTodas(); Object.assign(st,{flor:"",color:"",finca:"",variedad:"",sIni:s[0],sFin:s[s.length-1],sub:{},bpTipo:"all"}); construirControles(); render(); };
   $id("modo").querySelectorAll("button").forEach(b=>b.onclick=()=>{ st.modo=b.dataset.v; construirControles(); renderSerie(); });
   $id("dim").onchange=e=>{ st.dim=e.target.value; renderDesglose(); };
   $id("buscar").oninput=()=>renderDesglose();
@@ -1361,11 +1418,21 @@
     return `<td class="num ${cls}">${d>0?"+":""}${fmt.format(d)}${p}</td>`;
   }
 
+  function difPctCelda(v,b){
+    if(v==null || b==null) return `<td class="muted">–</td>`;
+    let d=v-b;
+    if(Math.abs(d)<1e-12) d=0;
+    const cls=d>0?"pos":d<0?"neg":"";
+    return `<td class="num ${cls}">${fmtPp.format(d*100)} pp</td>`;
+  }
+
   // ---------- resumen ----------
   function renderResumen(){
     const ms=activos(), base=st.modelos.find(m=>m.id===st.base)||ms[0], otros=ms.filter(m=>m!==base), orden=ms;
     if(!base) return;
     const sum=(k,m,f)=>{ let t=0; for(const r of m[k]) if(pasa(k,r,m,false)&&(!f||f(r))) t+=qOf(k,r); return t; };
+    const sumBajas=m=>{ let t=0; for(const r of m.guarde) if(pasa("guarde",r,m,false)) t+=(r[6]||0); return t; };
+    const sumPerd=m=>{ let t=0; for(const r of m.guarde) if(pasa("guarde",r,m,false)) t+=r[5]; return t; };
     const conDem = tieneDemanda() && st.verDem;
     const valDem = conDem ? sumDem() : 0;
 
@@ -1385,9 +1452,11 @@
     }
     filas.push(
       {n:"Guarde (inventario)", f:m=>sum("guarde",m)},
-      {n:"bajas en guarde", f:m=>{let t=0; for(const r of m.guarde) if(pasa("guarde",r,m,false)) t+=(r[6]||0); return t;}, sub:1},
-      {n:"pérdidas en guarde", f:m=>{let t=0; for(const r of m.guarde) if(pasa("guarde",r,m,false)) t+=r[5]; return t;}, sub:1},
-      {n:"bajas + pérdidas en guarde", f:m=>{let t=0; for(const r of m.guarde) if(pasa("guarde",r,m,false)) t+=r[5]+(r[6]||0); return t;}, sub:1},
+      {n:"% flor guardada / producción proyectada", f:m=>{ const p=sum("prod",m); return p>0 ? sum("guarde",m)/p : null; }, sub:1, isPct:true},
+      {n:"bajas en guarde", f:sumBajas, sub:1},
+      {n:"pérdidas en guarde", f:sumPerd, sub:1},
+      {n:"bajas + pérdidas en guarde", f:m=>sumBajas(m)+sumPerd(m), sub:1},
+      {n:"% bajas + pérdidas / producción proyectada", f:m=>{ const p=sum("prod",m); return p>0 ? (sumBajas(m)+sumPerd(m))/p : null; }, sub:1, isPct:true},
       {n:"Salvamento", f:m=>sum("salv",m)}
     );
     if(conDem){
@@ -1408,13 +1477,16 @@
       if(row.vsDem !== undefined){
         return `<tr><td class="sub">${esc(row.n)}</td>${valsOrden.map(v=>difCelda(v,row.vsDem)).join("")}${vs.map(v=>difCelda(v-row.vsDem,vb-row.vsDem)).join("")}</tr>`;
       }
+      if(row.isPct){
+        return `<tr><td class="${row.sub?"sub":""}">${esc(row.n)}</td>${valsOrden.map(v=>v==null?`<td class="muted">–</td>`:`<td class="num">${fmtPctVal.format(v)}</td>`).join("")}${vs.map(v=>difPctCelda(v,vb)).join("")}</tr>`;
+      }
       return `<tr><td class="${row.sub?"sub":""}">${esc(row.n)}</td>${valsOrden.map(v=>`<td class="num">${fmt.format(v)}</td>`).join("")}${vs.map(v=>difCelda(v,vb)).join("")}</tr>`;
     }).join("");
     $id("tResumen").innerHTML = cab+"<tbody>"+cuerpo+"</tbody>";
     $id("resBase").textContent = `Semanas ${st.sIni}–${st.sFin}`+(st.flor?` · ${st.flor}`:"")+(st.color?` · ${st.color}`:"")+(st.finca?` · ${st.finca}`:"")+(st.variedad?` · ${st.variedad}`:"");
 
     const notas=[];
-    for(const k in DS){
+    for(const k of BASE_KEYS){
       const cs=ms.map(m=>[m,Math.max(m.cob[k][0],st.sIni),Math.min(m.cob[k][1],st.sFin)]);
       const ini=Math.max(...cs.map(c=>c[1])), fin=Math.min(...cs.map(c=>c[2]));
       const dif=cs.filter(c=>c[1]!==ini||c[2]!==fin);
@@ -1427,9 +1499,39 @@
 
   // ---------- series semanales ----------
   function series(k){
-    const ms=activos(), sem=new Set();
-    const porModelo = ms.map(m=>{ const mp=new Map(); for(const r of m[k]) if(pasa(k,r,m,true)){ mp.set(r[0],(mp.get(r[0])||0)+qOf(k,r)); } return [m,mp]; });
-    for(const m of ms) for(const r of m[k]) if(r[0]>=st.sIni&&r[0]<=st.sFin) sem.add(r[0]);
+    const ms=activos(), sem=new Set(), srcKey=sourceKeyOf(k), isPct=esTabPct(k);
+
+    if(isPct){
+      const porModelo = ms.map(m=>{
+        const mpNum=new Map(), mpDen=new Map();
+        for(const r of m[srcKey]) if(pasa(k,r,m,true)){ mpNum.set(r[0],(mpNum.get(r[0])||0)+qOf(k,r)); }
+        for(const r of m.prod) if(pasa("prod",r,m,false)){ mpDen.set(r[0],(mpDen.get(r[0])||0)+r[4]); }
+        return [m,mpNum,mpDen];
+      });
+      for(const m of ms) for(const r of m[srcKey]) if(r[0]>=st.sIni&&r[0]<=st.sFin) sem.add(r[0]);
+
+      const semanas=[...sem].sort((a,b)=>a-b);
+      const ser = porModelo.map(([m,mpNum,mpDen])=>{
+        const cob=m.cob[k]||m.cob[srcKey];
+        let totNum=0, totDen=0;
+        const nums=[], dens=[], vals=[];
+        for(const s of semanas){
+          if(s<cob[0] || s>cob[1]){
+            nums.push(null); dens.push(null); vals.push(null);
+          } else {
+            const num=mpNum.get(s)||0, den=mpDen.get(s)||0;
+            totNum+=num; totDen+=den;
+            nums.push(num); dens.push(den);
+            vals.push(den>0 ? num/den : null);
+          }
+        }
+        return {m, vals, nums, dens, totNum, totDen, isPct:true};
+      });
+      return {semanas, ser, demVals:null, conDem:false, isPct:true};
+    }
+
+    const porModelo = ms.map(m=>{ const mp=new Map(); for(const r of m[srcKey]) if(pasa(k,r,m,true)){ mp.set(r[0],(mp.get(r[0])||0)+qOf(k,r)); } return [m,mp]; });
+    for(const m of ms) for(const r of m[srcKey]) if(r[0]>=st.sIni&&r[0]<=st.sFin) sem.add(r[0]);
 
     const conDem = usaDemandaTab(k);
     const mpDem = new Map();
@@ -1441,12 +1543,24 @@
     }
 
     const semanas=[...sem].sort((a,b)=>a-b);
-    const ser = porModelo.map(([m,mp])=>({m, vals:semanas.map(s=> s<m.cob[k][0]||s>m.cob[k][1] ? null : (mp.get(s)||0))}));
+    const ser = porModelo.map(([m,mp])=>{
+      const cob=m.cob[k]||m.cob[srcKey];
+      return {m, vals:semanas.map(s=> s<cob[0]||s>cob[1] ? null : (mp.get(s)||0)), isPct:false};
+    });
     const demVals = conDem ? semanas.map(s => s<st.demanda.cob[0]||s>st.demanda.cob[1] ? null : (mpDem.get(s)||0)) : null;
-    return {semanas, ser, demVals, conDem};
+    return {semanas, ser, demVals, conDem, isPct:false};
   }
 
-  function nice(min,max){
+  function nice(min,max,isPct=false){
+    if(isPct){
+      let a0=min*100, b0=max*100;
+      if(a0===b0){ b0=a0+1; }
+      const span=b0-a0, step0=Math.pow(10,Math.floor(Math.log10(span/5))); const err=span/5/step0;
+      const step=step0*(err>=7.5?10:err>=3.5?5:err>=1.5?2:1);
+      const a=Math.floor(a0/step)*step, b=Math.ceil(b0/step)*step, t=[];
+      for(let v=a; v<=b+step/2; v+=step) t.push(Math.round(v*1e6)/1e8);
+      return t;
+    }
     if(min===max){ max=min+1; }
     const span=max-min, step0=Math.pow(10,Math.floor(Math.log10(span/5))); const err=span/5/step0;
     const step=step0*(err>=7.5?10:err>=3.5?5:err>=1.5?2:1);
@@ -1457,11 +1571,12 @@
   const corto2 = v => { const a=Math.abs(v); const f=new Intl.NumberFormat("es-CO",{maximumFractionDigits:a>=1e6&&a<1e7?1:0}); return a>=1e6?f.format(v/1e6)+" M":a>=1e3?fmt.format(v/1e3)+" mil":fmt.format(v); };
 
   function renderSerie(){
-    const k=st.tab, {semanas, ser, demVals, conDem}=series(k), base=ser.find(s=>s.m.id===st.base);
+    const k=st.tab, {semanas, ser, demVals, conDem, isPct}=series(k), base=ser.find(s=>s.m.id===st.base);
     if(!base) return;
     const modo = (st.modo==="dem" && !conDem) ? "val" : st.modo;
     const dif = modo==="dif";
     const vsDem = modo==="dem" && conDem && demVals;
+    const tit = tituloTab(k);
 
     const baseLbl = labelDe(base.m);
     let lineas = ser.map(s=>({
@@ -1501,22 +1616,23 @@
       ? ` · diferencia contra ${esc(baseLbl)}`
       : (vsDem ? ` · diferencia contra Demanda (${esc(st.demanda.grupo)})` : "");
 
-    $id("leyenda").innerHTML = `<span class="muted">${esc(DS[k].titulo)}${subtituloModo}</span>` +
+    $id("leyenda").innerHTML = `<span class="muted">${esc(tit)}${subtituloModo}</span>` +
       lineas.map(s=>`<span><span class="${s.dashed?"sw-dem":"sw"}" style="${s.dashed?"":`background:${s.color}`}"></span>${esc(s.label||s.id)}</span>`).join("");
 
     const el=$id("chart"); const W=Math.max(320, el.clientWidth||900), H=Math.round(Math.min(380, Math.max(260, W*0.36)));
     const P={l:62,r:64,t:12,b:30};
-    if(!semanas.length || !lineas.length){
+    const todos=lineas.flatMap(s=>s.vals).filter(v=>v!=null);
+    if(!semanas.length || !lineas.length || !todos.length){
       el.innerHTML=`<p class="muted">${dif?"Incluye al menos otro modelo además de la base para ver diferencias.":"Sin datos para estos filtros."}</p>`;
-      renderTablaSemana(semanas,ser,base,demVals,conDem);
+      renderTablaSemana(semanas,ser,base,demVals,conDem,isPct);
       return;
     }
-    const todos=lineas.flatMap(s=>s.vals).filter(v=>v!=null);
-    const ticks=nice(Math.min(0,...todos), Math.max(0,...todos)); const y0=ticks[0], y1=ticks[ticks.length-1];
+    const ticks=nice(Math.min(0,...todos), Math.max(0,...todos), isPct); const y0=ticks[0], y1=ticks[ticks.length-1];
+    const fmtTick = t => isPct ? (dif ? (Math.abs(t)<1e-12 ? "0 pp" : fmtPpAxis.format(t*100)+" pp") : fmtPctAxis.format(t)) : corto2(t);
     const X=i=>P.l+(semanas.length===1?0.5:i/(semanas.length-1))*(W-P.l-P.r), Y=v=>P.t+(1-(v-y0)/(y1-y0))*(H-P.t-P.b);
     const paso=Math.max(1,Math.ceil(semanas.length/Math.floor((W-P.l-P.r)/48)));
-    let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(DS[k].titulo)}">`;
-    for(const t of ticks) g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="${cssVar(t===0?"--tika-muted":"--tika-line")}" stroke-width="1"/><text x="${P.l-8}" y="${Y(t)+4}" text-anchor="end">${corto2(t)}</text>`;
+    let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tit)}">`;
+    for(const t of ticks) g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="${cssVar(Math.abs(t)<1e-12?"--tika-muted":"--tika-line")}" stroke-width="1"/><text x="${P.l-8}" y="${Y(t)+4}" text-anchor="end">${fmtTick(t)}</text>`;
     semanas.forEach((s,i)=>{ const anio=s%100===1; if(anio) g+=`<line x1="${X(i)}" x2="${X(i)}" y1="${P.t}" y2="${H-P.b}" stroke="${cssVar("--tika-line")}" stroke-dasharray="3 3"/>`;
       if(i%paso===0||anio&&semanas.length<80) g+=`<text x="${X(i)}" y="${H-P.b+18}" text-anchor="middle" ${anio?'style="font-weight:600"':''}>${s}</text>`; });
     const fin=[];
@@ -1548,6 +1664,13 @@
       tipHtml += ser.map(s=>{
         const v=s.vals[i];
         const dRef = vsDem ? (v!=null&&dv!=null ? v-dv : null) : (s!==base&&v!=null&&bv!=null ? v-bv : null);
+        if(isPct){
+          let dAdj = dRef;
+          if(dAdj!=null && Math.abs(dAdj)<1e-12) dAdj=0;
+          const det = (v!=null && s.nums && s.dens) ? ` <span class="muted" style="font-size:.75rem">(${corto2(s.nums[i])} / ${corto2(s.dens[i])})</span>` : "";
+          const diffStr = dAdj!=null ? ` <span class="${dAdj>0?"pos":dAdj<0?"neg":""}">(${fmtPp.format(dAdj*100)} pp)</span>` : "";
+          return `<div class="r"><span><span class="sw" style="background:${colorDe(s.m)}"></span><b>${esc(labelDe(s.m))}</b> <span class="muted">(#${esc(s.m.id)})</span></span><span class="num">${v==null?"sin datos":fmtPctVal.format(v)}${diffStr}${det}</span></div>`;
+        }
         return `<div class="r"><span><span class="sw" style="background:${colorDe(s.m)}"></span><b>${esc(labelDe(s.m))}</b> <span class="muted">(#${esc(s.m.id)})</span></span><span class="num">${v==null?"sin datos":fmt.format(v)}${dRef!=null?` <span class="${dRef>0?"pos":dRef<0?"neg":""}">(${dRef>0?"+":""}${fmt.format(dRef)})</span>`:""}</span></div>`;
       }).join("");
       tip.innerHTML = tipHtml;
@@ -1556,13 +1679,14 @@
     };
     hit.addEventListener("pointermove",mover); hit.addEventListener("pointerdown",mover);
     hit.addEventListener("pointerleave",()=>{ tip.hidden=true; cruz.setAttribute("visibility","hidden"); pts.innerHTML=""; });
-    renderTablaSemana(semanas,ser,base,demVals,conDem);
+    renderTablaSemana(semanas,ser,base,demVals,conDem,isPct);
   }
 
-  function renderTablaSemana(semanas,ser,base,demVals,conDem){
+  function renderTablaSemana(semanas,ser,base,demVals,conDem,isPct=false){
     const otros=ser.filter(s=>s!==base), orden=ser;
-    const c=v=>v==null?`<td class="muted">–</td>`:`<td class="num">${fmt.format(v)}</td>`;
-    const tot=s=>s.vals.reduce((a,v)=>a+(v||0),0);
+    const c=(v,title="")=>v==null?`<td class="muted">–</td>`:`<td class="num"${title?` title="${esc(title)}"`:""}>${isPct?fmtPctVal.format(v):fmt.format(v)}</td>`;
+    const tot=s=>isPct ? (s.totDen>0 ? s.totNum/s.totDen : null) : s.vals.reduce((a,v)=>a+(v||0),0);
+    const totTitle=s=>isPct && s.totDen!=null ? `${fmt.format(s.totNum)} / ${fmt.format(s.totDen)}` : "";
     const totDem = conDem && demVals ? demVals.reduce((a,v)=>a+(v||0),0) : 0;
 
     const headCols = [
@@ -1578,17 +1702,24 @@
       return `<tr>` +
         `<td class="num">${w}</td>` +
         (conDem ? c(dv) : "") +
-        orden.map(s=>c(s.vals[i])).join("") +
-        otros.map(s=>s.vals[i]==null||base.vals[i]==null?`<td class="muted">–</td>`:difCelda(s.vals[i],base.vals[i])).join("") +
+        orden.map(s=>{
+          const t = isPct && s.nums && s.dens && s.vals[i]!=null ? `${fmt.format(s.nums[i])} / ${fmt.format(s.dens[i])}` : "";
+          return c(s.vals[i], t);
+        }).join("") +
+        otros.map(s=>{
+          if(s.vals[i]==null||base.vals[i]==null) return `<td class="muted">–</td>`;
+          return isPct ? difPctCelda(s.vals[i],base.vals[i]) : difCelda(s.vals[i],base.vals[i]);
+        }).join("") +
         (conDem ? orden.map(s=>s.vals[i]==null||dv==null?`<td class="muted">–</td>`:difCelda(s.vals[i],dv)).join("") : "") +
       `</tr>`;
     }).join("");
 
+    const totBase = tot(base);
     const totalRow = `<tr style="font-weight:600">` +
       `<td>Total</td>` +
       (conDem ? `<td class="num">${fmt.format(totDem)}</td>` : "") +
-      orden.map(s=>`<td class="num">${fmt.format(tot(s))}</td>`).join("") +
-      otros.map(s=>difCelda(tot(s),tot(base))).join("") +
+      orden.map(s=>c(tot(s), totTitle(s))).join("") +
+      otros.map(s=>isPct ? difPctCelda(tot(s),totBase) : difCelda(tot(s),totBase)).join("") +
       (conDem ? orden.map(s=>difCelda(tot(s),totDem)).join("") : "") +
     `</tr>`;
 
@@ -1597,10 +1728,98 @@
 
   // ---------- desglose ----------
   function renderDesglose(){
-    const k=st.tab, d=DS[k], fn=d.dims[st.dim]||d.dims.Variedad, ms=activos(), base=st.modelos.find(m=>m.id===st.base)||ms[0], otros=ms.filter(m=>m!==base), orden=ms;
+    const k=st.tab, d=DS[k], srcKey=sourceKeyOf(k), isPct=esTabPct(k), fn=d.dims[st.dim]||d.dims.Variedad, ms=activos(), base=st.modelos.find(m=>m.id===st.base)||ms[0], otros=ms.filter(m=>m!==base), orden=ms;
     if(!base) return;
     const baseIdx = Math.max(0, orden.indexOf(base));
     const otrosIdx = orden.map((_, j) => j).filter(j => j !== baseIdx);
+    const esVar = st.dim==="Variedad";
+    const extra = esVar ? ["Flor","Color"] : [];
+    const desLabel = k==="bajas_perd" ? (isPct ? `% ${bpTipoLabel()}` : bpTipoLabel()) : d.label;
+    $id("desTit").textContent=`${desLabel} por ${st.dim.toLowerCase()}`;
+
+    if(isPct){
+      const numMapa=new Map(), denMapa=new Map();
+      const prodTotalPorMod = orden.map(m=>{ let t=0; for(const r of m.prod) if(pasa("prod",r,m,false)) t+=r[4]; return t; });
+      const fnProd = DS.prod.dims[st.dim] || DS.prod.dims.Variedad;
+
+      orden.forEach((m,j)=>{
+        for(const r of m[srcKey]){
+          if(pasa(k,r,m,true)){
+            const key=fn(r,m);
+            let a=numMapa.get(key);
+            if(!a){ a=new Array(orden.length).fill(0); numMapa.set(key,a); }
+            a[j]+=qOf(k,r);
+          }
+        }
+        if(st.dim!=="NSG"){
+          for(const r of m.prod){
+            if(pasa("prod",r,m,false)){
+              const key=fnProd(r,m);
+              let a=denMapa.get(key);
+              if(!a){ a=new Array(orden.length).fill(0); denMapa.set(key,a); }
+              a[j]+=r[4];
+            }
+          }
+        }
+      });
+
+      const allKeys = new Set([...numMapa.keys(), ...denMapa.keys()]);
+      const q=$id("buscar").value.trim().toUpperCase();
+      let filas=[...allKeys]
+        .filter(key=>!q||String(key).toUpperCase().includes(q))
+        .map(key=>{
+          const nums = numMapa.get(key) || new Array(orden.length).fill(0);
+          const dens = st.dim==="NSG" ? prodTotalPorMod : (denMapa.get(key) || new Array(orden.length).fill(0));
+          const vals = orden.map((_,j)=>dens[j]>0 ? nums[j]/dens[j] : null);
+          const baseVal = vals[baseIdx];
+          const difsBase = otrosIdx.map(j => vals[j]!=null && baseVal!=null ? vals[j]-baseVal : null);
+          return { key, cells:[key, ...vals, ...difsBase], nums, dens };
+        });
+
+      const cols=[
+        st.dim,
+        ...orden.map(m=>labelDe(m)+(m===base?" (base)":"")),
+        ...otros.map(m=>`Δ ${labelDe(m)} − ${labelDe(base)}`)
+      ];
+      if(st.orden.col >= cols.length) st.orden.col = 1;
+      const {col,asc}=st.orden;
+      filas.sort((x,y)=>{
+        const a=x.cells[col], b=y.cells[col];
+        if(a==null && b==null) return 0;
+        if(a==null) return 1;
+        if(b==null) return -1;
+        const r=typeof a==="string"?a.localeCompare(b):a-b;
+        return asc?r:-r;
+      });
+
+      const th=cols.map((c,i)=>`<th class="sort" tabindex="0" data-c="${i}" ${i===col?`aria-sort="${asc?"ascending":"descending"}"`:""}>${esc(c)}</th>`);
+      if(esVar) th.splice(1,0,...extra.map(x=>`<th>${x}</th>`));
+
+      const totNums = orden.map((_,j)=>filas.reduce((s,f)=>s+(f.nums[j]||0),0));
+      const totDens = st.dim==="NSG" ? prodTotalPorMod : orden.map((_,j)=>filas.reduce((s,f)=>s+(f.dens[j]||0),0));
+      const totPcts = orden.map((_,j)=>totDens[j]>0 ? totNums[j]/totDens[j] : null);
+
+      $id("tDes").innerHTML=`<thead><tr>${th.join("")}</tr></thead><tbody>`+filas.map(f=>{
+        const iv=st.infoVar[f.key]||[];
+        const baseVal = f.cells[1+baseIdx];
+        return `<tr ${esVar?`class="clic" tabindex="0" data-v="${esc(f.key)}"`:""}>` +
+          `<td>${esc(f.key)}</td>` +
+          (esVar?`<td class="muted" style="text-align:left">${esc(iv[0]||"")}</td><td class="muted" style="text-align:left">${esc(iv[1]||"")}</td>`:"") +
+          orden.map((_,j)=>{
+            const v=f.cells[1+j];
+            if(v==null) return `<td class="muted">–</td>`;
+            return `<td class="num" title="${esc(fmt.format(f.nums[j])+" / "+fmt.format(f.dens[j]))}">${fmtPctVal.format(v)}</td>`;
+          }).join("") +
+          otrosIdx.map(j=>difPctCelda(f.cells[1+j],baseVal)).join("") +
+        `</tr>`;
+      }).join("")+
+      `<tr style="font-weight:600"><td>Total (${filas.length})</td>${esVar?"<td></td><td></td>":""}${orden.map((_,j)=>totPcts[j]==null?`<td class="muted">–</td>`:`<td class="num" title="${esc(fmt.format(totNums[j])+" / "+fmt.format(totDens[j]))}">${fmtPctVal.format(totPcts[j])}</td>`).join("")}${otrosIdx.map(j=>difPctCelda(totPcts[j],totPcts[baseIdx])).join("")}</tr></tbody>`;
+
+      $id("tDes").querySelectorAll("th.sort").forEach(h=>{ const f=()=>{ const c=+h.dataset.c; st.orden={col:c,asc:st.orden.col===c?!st.orden.asc:c===0}; renderDesglose(); }; h.onclick=f; h.onkeydown=e=>{if(e.key==="Enter")f();}; });
+      $id("tDes").querySelectorAll("tr.clic").forEach(tr=>{ const f=()=>{ st.variedad=tr.dataset.v; $id("variedad").value=st.variedad; render(); window.scrollTo({top:0,behavior:"smooth"}); }; tr.onclick=f; tr.onkeydown=e=>{if(e.key==="Enter")f();}; });
+      return;
+    }
+
     const conDem = usaDemandaTab(k) && ["Variedad","Flor","Color"].includes(st.dim);
     const mapa=new Map();
 
@@ -1621,7 +1840,7 @@
     }
 
     orden.forEach((m,j)=>{
-      for(const r of m[k]){
+      for(const r of m[srcKey]){
         if(pasa(k,r,m,true)){
           const key=fn(r,m);
           let a=mapa.get(key);
@@ -1652,9 +1871,6 @@
     const {col,asc}=st.orden;
     filas.sort((x,y)=>{ const a=x[col],b=y[col]; const r=typeof a==="string"?a.localeCompare(b):a-b; return asc?r:-r; });
 
-    const esVar = st.dim==="Variedad";
-    const extra = esVar ? ["Flor","Color"] : [];
-    $id("desTit").textContent=`${d.label} por ${st.dim.toLowerCase()}`;
     const th=cols.map((c,i)=>`<th class="sort" tabindex="0" data-c="${i}" ${i===col?`aria-sort="${asc?"ascending":"descending"}"`:""}>${esc(c)}</th>`);
     if(esVar) th.splice(1,0,...extra.map(x=>`<th>${x}</th>`));
 
