@@ -179,6 +179,7 @@ class Auth
             'views/comparador_tika.php',
             'views/reporte_cosecha_lonas.php',
             'views/plano_reemplazos.php',
+            'views/control_reemplazos.php',
         ];
         if (in_array($dir, $publicAuthDirs, true)) {
             return true;

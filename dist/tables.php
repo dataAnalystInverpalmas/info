@@ -518,6 +518,7 @@ $reportes = array(
 	'comparador_tika'          => 'views/comparador_tika.php',
 	'coparador_tika'           => 'views/comparador_tika.php',
 	'importar_tika'            => 'views/comparador_tika.php',
+	'control_reemplazos'       => 'views/control_reemplazos.php',
 
 	// --- Floreros y Postcosecha ---
 	'registra_floreros'        => 'views/flowervase.php',

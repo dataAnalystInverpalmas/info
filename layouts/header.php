@@ -107,6 +107,7 @@ if ($role > 0):
         ['href' => 'index.php?report=demanda_tika', 'report' => 'demanda_tika', 'dir' => 'views/demanda_tika.php', 'icon' => 'difference', 'label' => 'Demanda Semanal Tika'],
         ['href' => 'index.php?report=compara_escenarios', 'report' => 'compara_escenarios', 'dir' => 'views/compara_escenarios.php', 'icon' => 'dynamic_feed', 'label' => 'Comparar Escenarios'],
         ['href' => 'index.php?report=comparador_tika', 'report' => 'comparador_tika', 'dir' => 'views/comparador_tika.php', 'icon' => 'compare', 'label' => 'Comparador Escenarios Tika'],
+        ['href' => 'index.php?report=control_reemplazos', 'report' => 'control_reemplazos', 'dir' => 'views/control_reemplazos.php', 'icon' => 'published_with_changes', 'label' => 'Control de Reemplazos'],
     ];
     $visReportes = array_filter($menuReportes, function ($i) use ($can) {
         return $can($i['dir']);
