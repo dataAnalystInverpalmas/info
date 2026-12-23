@@ -5,5 +5,5 @@ $selects = '{"producto":"ajax/fv_fetchProductos.php","color":"ajax/fetch_colores
 $filters = '{"nombre":true,"producto":"ajax/fv_fetchProductos.php","color":"ajax/fetch_colores.php","codvari":true}';
 
 $c = new \App\Controllers\CatalogCrudController();
-$c->show('varieties', 'varieties', 'CRUD Varieties', $selects, '', $filters);
+$c->show('varieties', 'varieties', 'Variedades', $selects, '', $filters);
 ?>

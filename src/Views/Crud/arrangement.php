@@ -8,7 +8,7 @@
                 <span class="material-icons">settings</span>
             </div>
             <div>
-                <h4 class="crud-page-title">CRUD Arrangement</h4>
+                <h4 class="crud-page-title">Tipos de Aplicación</h4>
                 <div class="crud-page-subtitle">
                     <span class="crud-page-badge">Tabla arrangement</span>
                     <span class="text-muted d-none d-sm-inline">• Catálogo maestro de tipos, secciones y aplicaciones</span>
@@ -21,7 +21,7 @@
                 <span id="btnToggleSidebarText">Ocultar filtros</span>
             </button>
             <button id="btnNewArrangement" class="btn btn-crud-new">
-                <span class="material-icons">add</span> Nuevo Arrangement
+                <span class="material-icons">add</span> Nuevo Tipo de Aplicación
             </button>
         </div>
     </div>

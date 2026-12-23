@@ -7,6 +7,20 @@ const DemandaTika = (function () {
     let defaultSemanaHasta = '';
     let defaultGrupo = window.DTK_DEFAULT_GRUPO || '';
 
+    // Estado de sincronización entre "Evolución semanal de demanda" y "Resumen por Flor y Color"
+    let resumenVistaModo = 'agrupador_fc'; // 'agrupador_fc' | 'flor_color' | 'agrupador'
+    let resumenSeriesActivas = new Set();
+    let ultimoAgrupadorResumen = '';
+
+    const AGRUPADOR_TITULOS = {
+        mercado: 'Mercado',
+        submercado: 'Submercado',
+        color: 'Color',
+        flor: 'Flor',
+        flor_color: 'Flor y Color',
+        grupo_demanda: 'Grupo de demanda'
+    };
+
     // Catálogo en memoria
     let catalogoGrupos = Array.isArray(window.DTK_INITIAL_CATALOG) ? window.DTK_INITIAL_CATALOG : [];
     let archivosRed = Array.isArray(window.DTK_INITIAL_RED) ? window.DTK_INITIAL_RED : [];
@@ -136,6 +150,49 @@ const DemandaTika = (function () {
             agrupar = $(this).data('agrupar');
             $('#dtkSubtituloExplorador').text('Agrupado por ' + $(this).text().toLowerCase());
             cargarDatos();
+        });
+
+        $('#dtkResumenVistaGroup button').on('click', function () {
+            $('#dtkResumenVistaGroup button').removeClass('active');
+            $(this).addClass('active');
+            resumenVistaModo = $(this).data('vista') || 'agrupador_fc';
+            if (ultimoPayload) {
+                renderResumenFlorColor(ultimoPayload);
+            }
+        });
+
+        $('#dtkResumenFiltroSerie').on('change', function () {
+            if (!ultimoPayload) return;
+            const val = $(this).val() || '__ALL__';
+            const grupos = ultimoPayload.gruposResumen || [];
+            if (val === '__ALL__') {
+                resumenSeriesActivas = new Set(grupos);
+            } else {
+                resumenSeriesActivas = new Set([val]);
+            }
+            sincronizarVisibilidadChartResumen();
+            actualizarControlesSincronizacionResumen(ultimoPayload);
+            renderResumenFlorColor(ultimoPayload);
+        });
+
+        $('#dtkResumenSeriesPills').on('click', '.dtk-serie-pill', function () {
+            if (!ultimoPayload) return;
+            const serie = String($(this).attr('data-serie') || '');
+            if (serie === '__ALL__') {
+                resumenSeriesActivas = new Set(ultimoPayload.gruposResumen || []);
+                sincronizarVisibilidadChartResumen();
+                actualizarControlesSincronizacionResumen(ultimoPayload);
+                renderResumenFlorColor(ultimoPayload);
+            } else if (serie !== '') {
+                toggleSerieResumen(serie);
+            }
+        });
+
+        $('#dtkResumenFiltroFlor, #dtkResumenBuscarFC').on('input change', function () {
+            if (!ultimoPayload) return;
+            actualizarControlesSincronizacionResumen(ultimoPayload);
+            renderChartResumen(ultimoPayload);
+            renderResumenFlorColor(ultimoPayload);
         });
 
         $('#dtkBuscarVariedadPivote').on('input', function () {
@@ -482,19 +539,317 @@ const DemandaTika = (function () {
         );
     }
 
-    function renderResumenFlorColor(payload) {
-        renderTablaPivote(
-            '#dtkResumenFCHead', '#dtkResumenFCBody', '#dtkResumenFCFoot',
-            COLUMNAS_RESUMEN_FC,
-            payload.resumenFlorColor || [],
-            payload.semanas || [],
-            payload.totalesPorSemana || {},
-            payload.totalGeneral || 0
-        );
-    }
-
     function colorParaGrupo(idx) {
         return PALETA[idx % PALETA.length];
+    }
+
+    function formatEtiquetaSerie(grupo, agrupadorActual) {
+        if (agrupadorActual === 'grupo_demanda') {
+            return getGrupoLabel(grupo, true);
+        }
+        return String(grupo || '');
+    }
+
+    function inicializarSeriesResumen(payload) {
+        const agr = payload.agrupador || agrupar || 'mercado';
+        const grupos = payload.gruposResumen || [];
+
+        if (ultimoAgrupadorResumen !== agr) {
+            resumenSeriesActivas = new Set(grupos);
+            ultimoAgrupadorResumen = agr;
+            return;
+        }
+
+        const prevActivas = Array.from(resumenSeriesActivas).filter((g) => grupos.indexOf(g) !== -1);
+        if (prevActivas.length === 0 || resumenSeriesActivas.size >= grupos.length) {
+            resumenSeriesActivas = new Set(grupos);
+        } else {
+            resumenSeriesActivas = new Set(prevActivas);
+        }
+    }
+
+    function toggleSerieResumen(grupo) {
+        if (!ultimoPayload) return;
+        const grupos = ultimoPayload.gruposResumen || [];
+        if (resumenSeriesActivas.has(grupo)) {
+            if (resumenSeriesActivas.size > 1) {
+                resumenSeriesActivas.delete(grupo);
+            } else {
+                resumenSeriesActivas = new Set(grupos);
+            }
+        } else {
+            resumenSeriesActivas.add(grupo);
+        }
+        sincronizarVisibilidadChartResumen();
+        actualizarControlesSincronizacionResumen(ultimoPayload);
+        renderResumenFlorColor(ultimoPayload);
+    }
+
+    function sincronizarVisibilidadChartResumen() {
+        if (!chartResumen || !ultimoPayload) return;
+        const grupos = ultimoPayload.gruposResumen || [];
+        grupos.forEach(function (grupo, idx) {
+            const oculto = !resumenSeriesActivas.has(grupo);
+            if (chartResumen.data && chartResumen.data.datasets && chartResumen.data.datasets[idx]) {
+                chartResumen.data.datasets[idx].hidden = oculto;
+            }
+            if (typeof chartResumen.getDatasetMeta === 'function') {
+                const meta = chartResumen.getDatasetMeta(idx);
+                if (meta) {
+                    meta.hidden = oculto;
+                }
+            }
+        });
+        chartResumen.update();
+    }
+
+    function cumpleFiltroTablaResumen(row, filtroFlor, q, agr) {
+        if (filtroFlor !== '' && String(row.flor || '') !== filtroFlor) {
+            return false;
+        }
+        if (q !== '') {
+            const lblGrupo = formatEtiquetaSerie(row.grupo, agr).toLowerCase();
+            const match = String(row.flor || '').toLowerCase().includes(q)
+                || String(row.color || '').toLowerCase().includes(q)
+                || String(row.grupo || '').toLowerCase().includes(q)
+                || lblGrupo.includes(q);
+            if (!match) return false;
+        }
+        return true;
+    }
+
+    function actualizarControlesSincronizacionResumen(payload) {
+        const agr = payload.agrupador || agrupar || 'mercado';
+        const grupos = payload.gruposResumen || [];
+        const tituloAgr = AGRUPADOR_TITULOS[agr] || 'Agrupador';
+
+        $('#dtkLblVistaAgrupador').text(tituloAgr);
+        if (agr === 'flor' || agr === 'color' || agr === 'flor_color') {
+            $('#dtkBtnVistaAgrupadorFC').html('Flor y Color');
+        } else {
+            $('#dtkBtnVistaAgrupadorFC').html('Flor y Color + <span id="dtkLblVistaAgrupador">' + escapeHtml(tituloAgr) + '</span>');
+        }
+        $('#dtkBtnVistaSoloAgrupador').text('Igual al gráfico (' + tituloAgr + ')');
+
+        const filtroFlor = ($('#dtkResumenFiltroFlor').val() || '').trim();
+        const q = ($('#dtkResumenBuscarFC').val() || '').trim().toLowerCase();
+        const filasGfc = Array.isArray(payload.resumenGrupoFlorColor) ? payload.resumenGrupoFlorColor : [];
+
+        const totalesPorGrupo = {};
+        grupos.forEach((g) => { totalesPorGrupo[g] = 0; });
+        filasGfc.forEach((r) => {
+            if (!cumpleFiltroTablaResumen(r, filtroFlor, q, agr)) return;
+            totalesPorGrupo[r.grupo] = (totalesPorGrupo[r.grupo] || 0) + (r.total || 0);
+        });
+
+        // Actualizar selector desplegable de serie
+        const $sel = $('#dtkResumenFiltroSerie');
+        if ($sel.length) {
+            $sel.empty();
+            $sel.append(new Option(`Todas las series (${grupos.length})`, '__ALL__'));
+            grupos.forEach((g) => {
+                const lbl = `${formatEtiquetaSerie(g, agr)} (${decimalFormat(totalesPorGrupo[g] || 0, 0)})`;
+                $sel.append(new Option(lbl, g));
+            });
+            if (resumenSeriesActivas.size === 1 && grupos.length > 1) {
+                const unica = Array.from(resumenSeriesActivas)[0];
+                $sel.val(unica);
+            } else {
+                $sel.val('__ALL__');
+            }
+        }
+
+        // Actualizar píldoras interactivas de series
+        const $pills = $('#dtkResumenSeriesPills');
+        if ($pills.length) {
+            if (grupos.length === 0) {
+                $pills.html('<span class="small text-muted">Sin series disponibles</span>');
+            } else {
+                const todasActivas = resumenSeriesActivas.size === grupos.length;
+                let html = `<span class="dtk-serie-pill ${todasActivas ? 'active' : ''}" data-serie="__ALL__" title="Mostrar todas las series en el gráfico y en la tabla">Todas (${grupos.length})</span>`;
+                grupos.forEach((g, idx) => {
+                    const activa = resumenSeriesActivas.has(g);
+                    const color = colorParaGrupo(idx);
+                    const lbl = formatEtiquetaSerie(g, agr);
+                    const tot = decimalFormat(totalesPorGrupo[g] || 0, 0);
+                    html += `<span class="dtk-serie-pill ${activa ? 'active' : 'inactive'}" data-serie="${escapeHtml(g)}" title="Clic para activar/ocultar en gráfico y tabla">
+                        <span class="dtk-serie-dot" style="background:${color};"></span>
+                        <span>${escapeHtml(lbl)}</span>
+                        <span class="text-muted small">(${tot})</span>
+                    </span>`;
+                });
+                $pills.html(html);
+            }
+        }
+    }
+
+    function configurarColumnasTablaResumen(idHead, idFoot, columnas) {
+        const $head = $(idHead);
+        $head.find('th.dtk-col-dim').remove();
+        $head.find('th.dtk-col-flor, th.dtk-col-color, th.dtk-col-item, th.dtk-col-serie').remove();
+        const $firstRefHead = $head.find('th').first();
+        columnas.forEach(function (col) {
+            const $th = $(`<th class="${col.clase} dtk-col-dim"></th>`).text(col.titulo || col.campo);
+            if ($firstRefHead.length) {
+                $th.insertBefore($firstRefHead);
+            } else {
+                $head.append($th);
+            }
+        });
+
+        const $foot = $(idFoot);
+        $foot.find('td.dtk-col-dim').remove();
+        $foot.find('td.dtk-col-flor, td.dtk-col-color, td.dtk-col-item, td.dtk-col-serie').remove();
+        const $firstRefFoot = $foot.find('td').first();
+        columnas.forEach(function (col, idx) {
+            const $td = $(`<td class="${col.clase} dtk-col-dim"></td>`).text(idx === 0 ? 'Total' : '');
+            if ($firstRefFoot.length) {
+                $td.insertBefore($firstRefFoot);
+            } else {
+                $foot.append($td);
+            }
+        });
+    }
+
+    function renderResumenFlorColor(payload) {
+        const semanas = payload.semanas || [];
+        const numSemanas = Math.max(1, semanas.length);
+        const agr = payload.agrupador || agrupar || 'mercado';
+        const tituloAgr = AGRUPADOR_TITULOS[agr] || 'Agrupador';
+        const grupos = payload.gruposResumen || [];
+
+        const filtroFlor = ($('#dtkResumenFiltroFlor').val() || '').trim();
+        const q = ($('#dtkResumenBuscarFC').val() || '').trim().toLowerCase();
+
+        // Si el backend trajo resumenGrupoFlorColor lo usamos para cruzar exactamente con lo seleccionado en Evolución semanal
+        const origenGfc = Array.isArray(payload.resumenGrupoFlorColor) && payload.resumenGrupoFlorColor.length > 0
+            ? payload.resumenGrupoFlorColor
+            : (payload.resumenFlorColor || []).map((r) => Object.assign({ grupo: '' }, r));
+
+        const filasFiltradasGfc = origenGfc.filter((r) => {
+            if (r.grupo !== '' && grupos.length > 0 && !resumenSeriesActivas.has(r.grupo)) {
+                return false;
+            }
+            return cumpleFiltroTablaResumen(r, filtroFlor, q, agr);
+        });
+
+        // Determinar modo efectivo y columnas
+        let modoEfectivo = resumenVistaModo;
+        if (modoEfectivo === 'agrupador_fc' && (agr === 'flor' || agr === 'color' || agr === 'flor_color')) {
+            modoEfectivo = 'flor_color';
+        }
+
+        let columnas = COLUMNAS_RESUMEN_FC.map((c) => ({
+            campo: c.campo,
+            titulo: c.campo === 'flor' ? 'Flor' : 'Color',
+            clase: c.clase
+        }));
+
+        const mapaAgrupado = {};
+
+        if (modoEfectivo === 'agrupador') {
+            columnas = [
+                { campo: 'grupo_label', titulo: tituloAgr, clase: 'dtk-col-serie' }
+            ];
+            filasFiltradasGfc.forEach((r) => {
+                const key = String(r.grupo || '');
+                if (!mapaAgrupado[key]) {
+                    mapaAgrupado[key] = {
+                        grupo: key,
+                        grupo_label: formatEtiquetaSerie(key, agr),
+                        valores: {},
+                        s1: 0,
+                        s2: 0,
+                        total: 0
+                    };
+                }
+                const dest = mapaAgrupado[key];
+                Object.keys(r.valores || {}).forEach((sem) => {
+                    dest.valores[sem] = (dest.valores[sem] || 0) + (r.valores[sem] || 0);
+                });
+                dest.s1 += r.s1 || 0;
+                dest.s2 += r.s2 || 0;
+                dest.total += r.total || 0;
+            });
+        } else if (modoEfectivo === 'agrupador_fc') {
+            columnas = [
+                { campo: 'flor', titulo: 'Flor', clase: 'dtk-col-flor' },
+                { campo: 'color', titulo: 'Color', clase: 'dtk-col-color' },
+                { campo: 'grupo_label', titulo: tituloAgr, clase: 'dtk-col-item' }
+            ];
+            filasFiltradasGfc.forEach((r) => {
+                const gLbl = formatEtiquetaSerie(r.grupo, agr);
+                const key = `${r.flor}|${r.color}|${gLbl}`;
+                if (!mapaAgrupado[key]) {
+                    mapaAgrupado[key] = {
+                        flor: r.flor,
+                        color: r.color,
+                        grupo: r.grupo,
+                        grupo_label: gLbl,
+                        valores: {},
+                        s1: 0,
+                        s2: 0,
+                        total: 0
+                    };
+                }
+                const dest = mapaAgrupado[key];
+                Object.keys(r.valores || {}).forEach((sem) => {
+                    dest.valores[sem] = (dest.valores[sem] || 0) + (r.valores[sem] || 0);
+                });
+                dest.s1 += r.s1 || 0;
+                dest.s2 += r.s2 || 0;
+                dest.total += r.total || 0;
+            });
+        } else {
+            // 'flor_color'
+            filasFiltradasGfc.forEach((r) => {
+                const key = `${r.flor}|${r.color}`;
+                if (!mapaAgrupado[key]) {
+                    mapaAgrupado[key] = {
+                        flor: r.flor,
+                        color: r.color,
+                        valores: {},
+                        s1: 0,
+                        s2: 0,
+                        total: 0
+                    };
+                }
+                const dest = mapaAgrupado[key];
+                Object.keys(r.valores || {}).forEach((sem) => {
+                    dest.valores[sem] = (dest.valores[sem] || 0) + (r.valores[sem] || 0);
+                });
+                dest.s1 += r.s1 || 0;
+                dest.s2 += r.s2 || 0;
+                dest.total += r.total || 0;
+            });
+        }
+
+        const clavesOrdenadas = Object.keys(mapaAgrupado).sort((a, b) => a.localeCompare(b, 'es', { numeric: true, sensitivity: 'base' }));
+        const filasFinales = clavesOrdenadas.map((k) => mapaAgrupado[k]);
+        const totalSeleccionado = filasFinales.reduce((acc, f) => acc + (f.total || 0), 0);
+
+        filasFinales.forEach((f) => {
+            f.promedio = f.total / numSemanas;
+            f.participacion = totalSeleccionado > 0 ? (f.total / totalSeleccionado) * 100 : 0;
+        });
+
+        configurarColumnasTablaResumen('#dtkResumenFCHead', '#dtkResumenFCFoot', columnas);
+
+        const seriesTxt = grupos.length > 0
+            ? `${resumenSeriesActivas.size} de ${grupos.length} series activas en ${tituloAgr}`
+            : `Agrupado por ${tituloAgr}`;
+        $('#dtkSubtituloResumenFC').text(
+            `Sincronizado con Evolución semanal (${seriesTxt}) • ${filasFinales.length} filas • Total: ${decimalFormat(totalSeleccionado, 0)} tallos`
+        );
+
+        renderTablaPivote(
+            '#dtkResumenFCHead', '#dtkResumenFCBody', '#dtkResumenFCFoot',
+            columnas,
+            filasFinales,
+            semanas,
+            payload.totalesPorSemana || {},
+            totalSeleccionado
+        );
     }
 
     function renderChartResumen(payload) {
@@ -508,14 +863,39 @@ const DemandaTika = (function () {
         const semanas = payload.semanas || [];
         const grupos = payload.gruposResumen || [];
         const resumen = payload.resumen || {};
+        const agr = payload.agrupador || agrupar || 'mercado';
+
+        const filtroFlor = ($('#dtkResumenFiltroFlor').val() || '').trim();
+        const q = ($('#dtkResumenBuscarFC').val() || '').trim().toLowerCase();
+        const usarFiltroTablaEnChart = (filtroFlor !== '' || q !== '') && Array.isArray(payload.resumenGrupoFlorColor) && payload.resumenGrupoFlorColor.length > 0;
+
+        const porGrupoSemanaFiltrado = {};
+        if (usarFiltroTablaEnChart) {
+            payload.resumenGrupoFlorColor.forEach(function (r) {
+                if (!cumpleFiltroTablaResumen(r, filtroFlor, q, agr)) return;
+                if (!porGrupoSemanaFiltrado[r.grupo]) {
+                    porGrupoSemanaFiltrado[r.grupo] = {};
+                }
+                Object.keys(r.valores || {}).forEach(function (sem) {
+                    porGrupoSemanaFiltrado[r.grupo][sem] = (porGrupoSemanaFiltrado[r.grupo][sem] || 0) + (r.valores[sem] || 0);
+                });
+            });
+        }
 
         const datasets = grupos.map(function (grupo, idx) {
             const porSemana = {};
-            (resumen[grupo] || []).forEach(function (row) { porSemana[row.semana] = row.cantidad; });
+            if (usarFiltroTablaEnChart) {
+                const mapSem = porGrupoSemanaFiltrado[grupo] || {};
+                Object.keys(mapSem).forEach(function (sem) { porSemana[sem] = mapSem[sem]; });
+            } else {
+                (resumen[grupo] || []).forEach(function (row) { porSemana[row.semana] = row.cantidad; });
+            }
             const color = colorParaGrupo(idx);
-            const labelVisible = payload.agrupador === 'grupo_demanda' ? getGrupoLabel(grupo, true) : grupo;
+            const labelVisible = formatEtiquetaSerie(grupo, agr);
             return {
                 label: labelVisible,
+                grupoKey: grupo,
+                hidden: !resumenSeriesActivas.has(grupo),
                 data: semanas.map(function (semana) { return porSemana[semana] !== undefined ? porSemana[semana] : null; }),
                 borderColor: color,
                 backgroundColor: color,
@@ -534,7 +914,17 @@ const DemandaTika = (function () {
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                legend: { display: true, position: 'bottom' },
+                legend: {
+                    display: true,
+                    position: 'bottom',
+                    onClick: function (e, legendItem) {
+                        const idx = legendItem.datasetIndex;
+                        const grupo = grupos[idx];
+                        if (grupo !== undefined) {
+                            toggleSerieResumen(grupo);
+                        }
+                    }
+                },
                 tooltips: {
                     mode: 'index',
                     intersect: false,
@@ -579,7 +969,9 @@ const DemandaTika = (function () {
             if (!resp || resp.ok !== true) {
                 const msg = (resp && resp.message) ? resp.message : 'No se pudo cargar la información';
                 setStatus('warning', msg);
-                ultimoPayload = { semanas: [], filas: [], resumenFlorColor: [], totalesPorSemana: {}, totalGeneral: 0, gruposResumen: [], resumen: {} };
+                ultimoPayload = { semanas: [], filas: [], resumenFlorColor: [], resumenGrupoFlorColor: [], totalesPorSemana: {}, totalGeneral: 0, gruposResumen: [], resumen: {} };
+                inicializarSeriesResumen(ultimoPayload);
+                actualizarControlesSincronizacionResumen(ultimoPayload);
                 renderKpisSuperiores(ultimoPayload);
                 renderPivote(ultimoPayload);
                 renderResumenFlorColor(ultimoPayload);
@@ -587,6 +979,8 @@ const DemandaTika = (function () {
                 return;
             }
             ultimoPayload = resp;
+            inicializarSeriesResumen(resp);
+            actualizarControlesSincronizacionResumen(resp);
             renderKpisSuperiores(resp);
             renderPivote(resp);
             renderResumenFlorColor(resp);
@@ -1776,6 +2170,9 @@ const DemandaTika = (function () {
             actualizandoFiltros = true;
             $('#dtkFiltroAnioCat, #dtkFiltroPeriodoCat, #dtkFiltroFlor, #dtkFiltroColor, #dtkFiltroMercado, #dtkFiltroSubmercado, #dtkFiltroItem').val(null).trigger('change');
             $('#dtkFiltroSemestreDatos').val('');
+            $('#dtkResumenFiltroFlor').val('');
+            $('#dtkResumenBuscarFC').val('');
+            ultimoAgrupadorResumen = '';
             $('#dtkQuickAnio').val('');
             $('#dtkQuickPeriodo').val('');
             filtrarOpcionesQuickGrupo('', '');

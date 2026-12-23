@@ -25,24 +25,24 @@ if ($role > 0):
 
     // ── DEFINICIÓN Y FILTRADO DE MENÚS ──
     $menuTablasGeneral = [
-        ['href' => 'index.php?report=arrangements_crud', 'report' => 'arrangements_crud', 'dir' => 'views/arrangements_crud.php', 'icon' => 'tune', 'label' => 'CRUD Arrangements'],
-        ['href' => 'index.php?report=arrangement_crud', 'report' => 'arrangement_crud', 'dir' => 'views/arrangement_crud.php', 'icon' => 'settings', 'label' => 'CRUD Arrangement'],
-        ['href' => 'index.php?report=crud_breeders', 'report' => 'crud_breeders', 'dir' => 'views/breeders_crud.php', 'icon' => 'biotech', 'label' => 'CRUD Breeders'],
-        ['href' => 'index.php?report=crud_supplies', 'report' => 'crud_supplies', 'dir' => 'views/supplies_crud.php', 'icon' => 'inventory_2', 'label' => 'CRUD Supplies'],
-        ['href' => 'index.php?report=crud_varieties', 'report' => 'crud_varieties', 'dir' => 'views/varieties_crud.php', 'icon' => 'local_florist', 'label' => 'CRUD Varieties'],
-        ['href' => 'index.php?report=crud_seasons', 'report' => 'crud_seasons', 'dir' => 'views/seasons_crud.php', 'icon' => 'date_range', 'label' => 'CRUD Seasons'],
-        ['href' => 'index.php?report=crud_greenhouses', 'report' => 'crud_greenhouses', 'dir' => 'views/greenhouses_crud.php', 'icon' => 'deck', 'label' => 'CRUD Greenhouses'],
-        ['href' => 'index.php?report=tika_calendario', 'report' => 'tika_calendario', 'dir' => 'views/tika_calendario.php', 'icon' => 'calendar_month', 'label' => 'CRUD Calendario Tika'],
+        ['href' => 'index.php?report=arrangements_crud', 'report' => 'arrangements_crud', 'dir' => 'views/arrangements_crud.php', 'icon' => 'tune', 'label' => 'Configuración de Aplicaciones'],
+        ['href' => 'index.php?report=arrangement_crud', 'report' => 'arrangement_crud', 'dir' => 'views/arrangement_crud.php', 'icon' => 'settings', 'label' => 'Tipos de Aplicación'],
+        ['href' => 'index.php?report=crud_breeders', 'report' => 'crud_breeders', 'dir' => 'views/breeders_crud.php', 'icon' => 'biotech', 'label' => 'Casas Comerciales'],
+        ['href' => 'index.php?report=crud_supplies', 'report' => 'crud_supplies', 'dir' => 'views/supplies_crud.php', 'icon' => 'inventory_2', 'label' => 'Insumos'],
+        ['href' => 'index.php?report=crud_varieties', 'report' => 'crud_varieties', 'dir' => 'views/varieties_crud.php', 'icon' => 'local_florist', 'label' => 'Variedades'],
+        ['href' => 'index.php?report=crud_seasons', 'report' => 'crud_seasons', 'dir' => 'views/seasons_crud.php', 'icon' => 'date_range', 'label' => 'Temporadas'],
+        ['href' => 'index.php?report=crud_greenhouses', 'report' => 'crud_greenhouses', 'dir' => 'views/greenhouses_crud.php', 'icon' => 'deck', 'label' => 'Invernaderos'],
+        ['href' => 'index.php?report=tika_calendario', 'report' => 'tika_calendario', 'dir' => 'views/tika_calendario.php', 'icon' => 'calendar_month', 'label' => 'Calendario Tika'],
     ];
     $visTablasGeneral = array_filter($menuTablasGeneral, function ($i) use ($can) {
         return $can($i['dir']);
     });
 
     $menuTablasFloreros = [
-        ['href' => 'index.php?report=crud_fv_kinds', 'report' => 'crud_fv_kinds', 'dir' => 'views/fv_catalogs_crud.php', 'icon' => 'category', 'label' => 'CRUD Tipos'],
-        ['href' => 'index.php?report=crud_fv_origens', 'report' => 'crud_fv_origens', 'dir' => 'views/fv_catalogs_crud.php', 'icon' => 'place', 'label' => 'CRUD Orígenes'],
-        ['href' => 'index.php?report=crud_fv_causes', 'report' => 'crud_fv_causes', 'dir' => 'views/fv_catalogs_crud.php', 'icon' => 'report_problem', 'label' => 'CRUD Causas'],
-        ['href' => 'index.php?report=crud_fv_evaluations', 'report' => 'crud_fv_evaluations', 'dir' => 'views/fv_catalogs_crud.php', 'icon' => 'grading', 'label' => 'CRUD Ítems de Evaluación'],
+        ['href' => 'index.php?report=crud_fv_kinds', 'report' => 'crud_fv_kinds', 'dir' => 'views/fv_catalogs_crud.php', 'icon' => 'category', 'label' => 'Tipos de Florero'],
+        ['href' => 'index.php?report=crud_fv_origens', 'report' => 'crud_fv_origens', 'dir' => 'views/fv_catalogs_crud.php', 'icon' => 'place', 'label' => 'Orígenes de Florero'],
+        ['href' => 'index.php?report=crud_fv_causes', 'report' => 'crud_fv_causes', 'dir' => 'views/fv_catalogs_crud.php', 'icon' => 'report_problem', 'label' => 'Causas de Florero'],
+        ['href' => 'index.php?report=crud_fv_evaluations', 'report' => 'crud_fv_evaluations', 'dir' => 'views/fv_catalogs_crud.php', 'icon' => 'grading', 'label' => 'Ítems de Evaluación'],
     ];
     $visTablasFloreros = array_filter($menuTablasFloreros, function ($i) use ($can) {
         return $can($i['dir']);
@@ -88,7 +88,7 @@ if ($role > 0):
 
     // PowerBI
     $menuPowerBI = [
-        ['href' => 'index.php?report=plano_siembras', 'report' => 'plano_siembras', 'dir' => 'views/report_pb_pto_vs_real.php', 'icon' => 'map', 'label' => 'Plano de Siembras'],
+        ['href' => 'index.php?report=plano_siembras', 'report' => 'plano_siembras', 'dir' => 'views/report_pb_plano_siembras.php', 'icon' => 'map', 'label' => 'Plano de Siembras'],
         ['href' => 'index.php?report=informe_clavel_picos', 'report' => 'informe_clavel_picos', 'dir' => 'views/report_pb_clavel.php', 'icon' => 'signal_cellular_alt', 'label' => 'Informe Clavel por Picos'],
         ['href' => 'index.php?report=proyecciones_curvas', 'report' => 'proyecciones_curvas', 'dir' => 'views/report_pb_curvas.php', 'icon' => 'show_chart', 'label' => 'Proyecciones Real - Quipus'],
         ['href' => 'index.php?report=causas_nacional', 'report' => 'causas_nacional', 'dir' => 'views/report_pb_nacional.php', 'icon' => 'pie_chart', 'label' => 'Causas Nacional'],
@@ -102,10 +102,12 @@ if ($role > 0):
     $menuReportes = [
         ['href' => 'index.php?report=reportes_produccion', 'report' => 'reportes_produccion', 'dir' => 'views/reportes_dashboard.php', 'icon' => 'bar_chart', 'label' => 'Reporte Sembrado'],
         ['href' => 'index.php?report=reportes_real_vs_teorico', 'report' => 'reportes_real_vs_teorico', 'dir' => 'views/reporte_comparativo.php', 'icon' => 'query_stats', 'label' => 'Teórico vs Real Siembras'],
+        ['href' => 'index.php?report=reporte_cruce_esquejes', 'report' => 'reporte_cruce_esquejes', 'dir' => 'views/reporte_cruce_esquejes.php', 'icon' => 'compare_arrows', 'label' => 'Cruce Esquejes Maquila'],
         ['href' => 'index.php?report=curvas_clavel_produccion', 'report' => 'curvas_clavel_produccion', 'dir' => 'views/curvas_clavel_produccion.php', 'icon' => 'timeline', 'label' => 'Curvas Producción Clavel'],
         ['href' => 'index.php?report=seguimiento_produccion', 'report' => 'seguimiento_produccion', 'dir' => 'views/seguimiento_produccion.php', 'icon' => 'trending_up', 'label' => 'Seguimiento de Producción'],
         ['href' => 'index.php?report=demanda_tika', 'report' => 'demanda_tika', 'dir' => 'views/demanda_tika.php', 'icon' => 'difference', 'label' => 'Demanda Semanal Tika'],
         ['href' => 'index.php?report=compara_escenarios', 'report' => 'compara_escenarios', 'dir' => 'views/compara_escenarios.php', 'icon' => 'dynamic_feed', 'label' => 'Comparar Escenarios'],
+        ['href' => 'index.php?report=aporte_pico_demanda', 'report' => 'aporte_pico_demanda', 'dir' => 'views/compara_pto_proy_real.php', 'icon' => 'stacked_bar_chart', 'label' => 'Aporte por Pico vs Demanda'],
         ['href' => 'index.php?report=comparador_tika', 'report' => 'comparador_tika', 'dir' => 'views/comparador_tika.php', 'icon' => 'compare', 'label' => 'Comparador Escenarios Tika'],
     ];
     $visReportes = array_filter($menuReportes, function ($i) use ($can) {
@@ -132,7 +134,7 @@ if ($role > 0):
             ['href' => 'index.php?report=gestion_dashboard', 'report' => 'gestion_dashboard', 'icon' => 'dashboard', 'label' => 'Centro de Gestión'],
             ['href' => 'index.php?report=proyectos', 'report' => 'proyectos', 'icon' => 'folder_special', 'label' => 'Proyectos y Frentes'],
             ['href' => 'index.php?report=tareas', 'report' => 'tareas', 'icon' => 'task_alt', 'label' => 'Tareas Operativas'],
-            ['href' => 'index.php?report=kanban', 'report' => 'kanban', 'icon' => 'view_kanban', 'label' => 'Kanban de Ejecución'],
+            ['href' => 'index.php?report=kanban', 'report' => 'kanban', 'icon' => 'view_kanban', 'label' => 'Tablero de Ejecución'],
             ['href' => 'index.php?report=bitacora', 'report' => 'bitacora', 'icon' => 'history_edu', 'label' => 'Bitácora y Seguimiento'],
         ];
     }
@@ -205,7 +207,7 @@ if ($role > 0):
     foreach ($menuGestion as $item) {
         if ($isItemActive($item)) {
             $isGestionActive = true;
-            $activeSectionTitle = 'Gestión PM';
+            $activeSectionTitle = 'Gestión de Proyectos';
             $activeItemTitle = $item['label'];
             break;
         }
@@ -237,7 +239,7 @@ if ($role > 0):
             <div class="sidebar-search-wrapper">
                 <span class="material-icons sidebar-search-icon">search</span>
                 <input type="text" id="sidebarSearchInput" class="sidebar-search-input"
-                    placeholder="Buscar módulo o CRUD..." autocomplete="off">
+                    placeholder="Buscar módulo o tabla..." autocomplete="off">
                 <button type="button" id="sidebarSearchClear" class="sidebar-search-clear"
                     title="Limpiar búsqueda">&times;</button>
             </div>
@@ -247,13 +249,13 @@ if ($role > 0):
         <div class="sidebar-nav-container">
             <div class="sidebar-section-title">Módulos del Sistema</div>
 
-            <!-- 1. Tablas & Catálogos -->
+            <!-- 1. Tablas y Catálogos -->
             <?php if ($showTablas): ?>
                 <div class="sidebar-group <?php echo $isTablasActive ? 'is-open' : ''; ?>">
                     <button type="button" class="sidebar-group-btn <?php echo $isTablasActive ? 'active-group' : ''; ?>">
                         <span class="d-flex align-items-center">
                             <span class="material-icons sidebar-group-icon">grid_view</span>
-                            <span>Tablas & Catálogos</span>
+                            <span>Tablas y Catálogos</span>
                         </span>
                         <span class="material-icons sidebar-group-arrow">expand_more</span>
                     </button>
@@ -354,7 +356,7 @@ if ($role > 0):
                     <button type="button" class="sidebar-group-btn <?php echo $isPowerBIActive ? 'active-group' : ''; ?>">
                         <span class="d-flex align-items-center">
                             <span class="material-icons sidebar-group-icon">analytics</span>
-                            <span>PowerBI & Analítica</span>
+                            <span>PowerBI y Analítica</span>
                         </span>
                         <span class="material-icons sidebar-group-arrow">expand_more</span>
                     </button>
@@ -378,7 +380,7 @@ if ($role > 0):
                     <button type="button" class="sidebar-group-btn <?php echo $isReportesActive ? 'active-group' : ''; ?>">
                         <span class="d-flex align-items-center">
                             <span class="material-icons sidebar-group-icon">assessment</span>
-                            <span>Reportes & Curvas</span>
+                            <span>Reportes y Curvas</span>
                         </span>
                         <span class="material-icons sidebar-group-arrow">expand_more</span>
                     </button>
@@ -402,7 +404,7 @@ if ($role > 0):
                     <button type="button" class="sidebar-group-btn <?php echo $isFlorerosActive ? 'active-group' : ''; ?>">
                         <span class="d-flex align-items-center">
                             <span class="material-icons sidebar-group-icon">filter_vintage</span>
-                            <span>Floreros & Calidad</span>
+                            <span>Floreros y Calidad</span>
                         </span>
                         <span class="material-icons sidebar-group-arrow">expand_more</span>
                     </button>
@@ -423,13 +425,13 @@ if ($role > 0):
                 </div>
             <?php endif; ?>
 
-            <!-- 7. Gestión PM (Admin) -->
+            <!-- 7. Gestión de Proyectos (Admin) -->
             <?php if ($role === 1 && !empty($menuGestion)): ?>
                 <div class="sidebar-group <?php echo $isGestionActive ? 'is-open' : ''; ?>">
                     <button type="button" class="sidebar-group-btn <?php echo $isGestionActive ? 'active-group' : ''; ?>">
                         <span class="d-flex align-items-center">
                             <span class="material-icons sidebar-group-icon">assignment</span>
-                            <span>Gestión PM</span>
+                            <span>Gestión de Proyectos</span>
                         </span>
                         <span class="material-icons sidebar-group-arrow">expand_more</span>
                     </button>

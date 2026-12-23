@@ -102,7 +102,14 @@ $(document).ready(function(){
                     "url": "//cdn.datatables.net/plug-ins/9dcbecd42ad/i18n/Spanish.json"
                 },
                 buttons: [
-                    'excelHtml5','pdfHtml5','copyHtml5'
+                    {
+                        text: 'Exportar Excel',
+                        className: 'buttons-excel',
+                        action: function () {
+                            exportarReportFvExcel();
+                        }
+                    },
+                    'copyHtml5'
                 ],
                 "destroy": true,
                 "ajax": {
@@ -149,3 +156,87 @@ $(document).ready(function(){
                 var data = tabla.row( this ).data();
             } );
         }
+
+    function exportarReportFvExcel() {
+        var btn = document.getElementById('btnExportarExcelRFv');
+        var btnText = document.getElementById('btnExportarExcelRFvText');
+        var originalText = btnText ? btnText.textContent : 'Exportar Excel';
+
+        var params = {
+            flor: $('#nflor').val() || '',
+            descripcion: $('#fdesc').val() || '',
+            granel: $('#ngranel').val() || '',
+            fini: $('#finicial').val() || '',
+            ffin: $('#ffinal').val() || '',
+            search: ($.fn.DataTable.isDataTable('#rFloreros') ? ($('#rFloreros').DataTable().search() || '') : '')
+        };
+
+        var endpoint = (typeof window.getEndpointUrl === 'function')
+            ? window.getEndpointUrl('ajax/fv_exportExcel.php')
+            : 'ajax/fv_exportExcel.php';
+
+        if (typeof window.fetch !== 'function' || typeof window.FormData !== 'function') {
+            var qs = Object.keys(params).map(function (k) {
+                return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
+            }).join('&');
+            window.location.href = endpoint + '?' + qs;
+            return;
+        }
+
+        if (btn) btn.disabled = true;
+        if (btnText) btnText.textContent = 'Exportando...';
+
+        var formData = new FormData();
+        Object.keys(params).forEach(function (k) {
+            formData.append(k, params[k]);
+        });
+
+        fetch(endpoint, {
+            method: 'POST',
+            body: formData,
+            credentials: 'same-origin'
+        })
+            .then(function (response) {
+                if (!response.ok) {
+                    throw new Error('HTTP ' + response.status);
+                }
+                var contentType = response.headers.get('Content-Type') || '';
+                if (contentType.indexOf('spreadsheetml') === -1 && contentType.indexOf('octet-stream') === -1) {
+                    throw new Error('Respuesta inesperada del servidor');
+                }
+                var disposition = response.headers.get('Content-Disposition') || '';
+                var filename = 'reporte_floreros.xlsx';
+                var match = disposition.match(/filename="?([^"]+)"?/i);
+                if (match && match[1]) {
+                    filename = match[1];
+                }
+                return response.blob().then(function (blob) {
+                    return { blob: blob, filename: filename };
+                });
+            })
+            .then(function (result) {
+                var blobUrl = window.URL.createObjectURL(result.blob);
+                var a = document.createElement('a');
+                a.href = blobUrl;
+                a.download = result.filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(function () {
+                    window.URL.revokeObjectURL(blobUrl);
+                }, 1000);
+            })
+            .catch(function (err) {
+                console.error('Error exportando reporte de floreros a Excel:', err);
+                if (typeof window.showAppToast === 'function') {
+                    window.showAppToast('No se pudo generar el archivo Excel.', 'error', 'Error de exportación');
+                } else {
+                    alert('No se pudo generar el archivo Excel.');
+                }
+            })
+            .finally(function () {
+                if (btn) btn.disabled = false;
+                if (btnText) btnText.textContent = originalText;
+            });
+    }
+    window.exportarReportFvExcel = exportarReportFvExcel;

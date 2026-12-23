@@ -196,6 +196,9 @@ function crud_create_endpoint($table)
 
     $ok = crud_bind_and_execute($stmt, $types, $params);
     if ($ok) {
+        if ($table === 'roles') {
+            unset($_SESSION['allowed_dirs']);
+        }
         crud_json(['success' => true, 'id' => $conexion->insert_id]);
     }
     if ($conexion->errno === 1062 || $stmt->errno === 1062) {
@@ -407,6 +410,9 @@ function crud_update_endpoint($table)
 
     $ok = crud_bind_and_execute($stmt, $types, $params);
     if ($ok) {
+        if ($table === 'roles') {
+            unset($_SESSION['allowed_dirs']);
+        }
         crud_json(['success' => true]);
     }
     if ($conexion->errno === 1062 || $stmt->errno === 1062) {
@@ -469,6 +475,9 @@ function crud_delete_endpoint($table)
 
     $ok = crud_bind_and_execute($stmt, $types, $params);
     if ($ok) {
+        if ($table === 'roles') {
+            unset($_SESSION['allowed_dirs']);
+        }
         crud_json(['success' => true]);
     }
     crud_json(['success' => false, 'message' => $stmt->error]);

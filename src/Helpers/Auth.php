@@ -11,6 +11,7 @@ class Auth
     public static function start(): void
     {
         if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+            ini_set('session.gc_maxlifetime', '10800');
             ini_set('session.cookie_httponly', '1');
             ini_set('session.use_only_cookies', '1');
             ini_set('session.cookie_samesite', 'Lax');
@@ -28,8 +29,8 @@ class Auth
             return false;
         }
 
-        // Control de inactividad de sesión (60 minutos = 3600 segundos)
-        $timeout = 3600;
+        // Control de inactividad de sesión (3 horas = 180 minutos = 10800 segundos)
+        $timeout = 10800;
         if (isset($_SESSION['LAST_ACTIVITY']) && (time() - $_SESSION['LAST_ACTIVITY'] > $timeout)) {
             $_SESSION = []; session_unset(); if (empty($_GET['error'])) { $_GET['error'] = 'timeout'; }
             if (session_status() === PHP_SESSION_ACTIVE) {
@@ -117,6 +118,7 @@ class Auth
             1 => 'Administrador',
             2 => 'Agronomía y Supervisión',
             3 => 'Operativo y Consultas',
+            4 => 'Mercadeo',
             5 => 'Producción e Invernaderos',
             6 => 'Calidad y Floreros',
         ];
@@ -149,6 +151,7 @@ class Auth
             ['id' => 1, 'nombre' => 'Administrador', 'slug' => 'admin'],
             ['id' => 2, 'nombre' => 'Agronomía y Supervisión', 'slug' => 'agronomia_supervision'],
             ['id' => 3, 'nombre' => 'Operativo y Consultas', 'slug' => 'operativo_consultas'],
+            ['id' => 4, 'nombre' => 'Mercadeo', 'slug' => 'mercadeo'],
             ['id' => 5, 'nombre' => 'Producción e Invernaderos', 'slug' => 'produccion_invernaderos'],
             ['id' => 6, 'nombre' => 'Calidad y Floreros', 'slug' => 'calidad_floreros'],
         ];
@@ -168,17 +171,9 @@ class Auth
             return true;
         }
 
-        // Vistas públicas para cualquier usuario autenticado
+        // Vistas públicas para cualquier usuario autenticado (solo panel de inicio)
         $publicAuthDirs = [
-            'views/florero_diario.php',
-            'views/florero_perfil.php',
-            'views/loadfiles.php',
-            'views/report_pb_pto_vs_real.php',
-            'views/resumen_ejecutivo_mensual.php',
-            'views/compara_escenarios.php',
-            'views/comparador_tika.php',
-            'views/reporte_cosecha_lonas.php',
-            'views/plano_reemplazos.php',
+            'views/dashboard_proyecciones.php',
         ];
         if (in_array($dir, $publicAuthDirs, true)) {
             return true;
@@ -219,11 +214,13 @@ class Auth
 
         // Aliases y compatibilidad histórica de rutas refactorizadas
         $aliases = [
-            'views/arrangements_crud.php' => 'tables/arrangements.php',
-            'views/arrangement_crud.php'  => 'tables/arrangements.php',
-            'views/evaluaciones_crud.php' => 'views/orders.php',
-            'views/solicitudes_extra.php' => 'views/proyectos.php',
-            'views/fv_catalogs_crud.php'  => 'views/flowervase.php',
+            'views/arrangements_crud.php'       => 'tables/arrangements.php',
+            'views/arrangement_crud.php'        => 'tables/arrangements.php',
+            'views/evaluaciones_crud.php'       => 'views/orders.php',
+            'views/solicitudes_extra.php'       => 'views/proyectos.php',
+            'views/fv_catalogs_crud.php'        => 'views/flowervase.php',
+            'views/report_pb_plano_siembras.php'=> 'views/report_pb_pto_vs_real.php',
+            'views/report_pb_pto_vs_real.php'   => 'views/report_pb_plano_siembras.php',
         ];
 
         if (isset($aliases[$dir]) && in_array($aliases[$dir], $allowed, true)) {

@@ -40,16 +40,15 @@ if ($fecha_raw !== '') {
 $where = " WHERE " . implode(" AND ", $conditions);
 
 // Consulta principal para la tabla (100% compatible con ONLY_FULL_GROUP_BY)
-$sql = "SELECT p.variedad, p.temporada_obj, p.producto, p.ciclo,
-        p.fecha_siembra, p.fecha_pico, SUM(p.plantas) AS plantas, ROUND(SUM(p.plantas)/960, 0) AS ncamas,
-        p.fecha_temporada, p.fecha_ensarte, p.fecha_cosecha, s.cod_temporada, b.nombre AS casa
+$sql = "SELECT p.variedad, p.temporada_obj, p.producto,
+        p.fecha_siembra, MIN(p.fecha_pico) AS fecha_pico, SUM(p.plantas) AS plantas, ROUND(SUM(p.plantas)/960, 0) AS ncamas,
+        MIN(p.fecha_temporada) AS fecha_temporada, p.fecha_ensarte, MAX(p.fecha_cosecha) AS fecha_cosecha, s.cod_temporada, b.nombre AS casa
         FROM $tabla AS p
         LEFT JOIN seasons AS s ON s.nombre = p.temporada_obj
         LEFT JOIN breeders AS b ON b.id = p.casa_id
         $where
-        GROUP BY p.variedad, p.temporada_obj, p.producto, p.ciclo, p.fecha_siembra, p.fecha_pico, 
-                 p.fecha_temporada, p.fecha_ensarte, p.fecha_cosecha, s.cod_temporada, b.nombre
-        ORDER BY p.fecha_temporada, p.fecha_siembra, p.producto, p.variedad ASC";
+        GROUP BY p.variedad, p.temporada_obj, p.producto, p.fecha_siembra, p.fecha_ensarte, s.cod_temporada, b.nombre
+        ORDER BY MIN(p.fecha_temporada), p.fecha_siembra, p.producto, p.variedad ASC";
 
 $result = $conexion->query($sql);
 $totalFilas = $result ? $result->num_rows : 0;
@@ -188,13 +187,13 @@ $COM2 = $conexion->query($slqCOMBO2);
   .table-print-ensartes th.col-ens-semana { width: 3.5% !important; }
   .table-print-ensartes th.col-ens-producto { width: 5.5% !important; }
   .table-print-ensartes th.col-ens-banco { width: 3% !important; }
-  .table-print-ensartes th.col-ens-variedad { width: 21.5% !important; }
+  .table-print-ensartes th.col-ens-variedad { width: 19.5% !important; }
   .table-print-ensartes th.col-ens-reemplazo { width: 5.5% !important; }
   .table-print-ensartes th.col-ens-plantas-prg { width: 4.5% !important; }
   .table-print-ensartes th.col-ens-plantas-ens { width: 4.5% !important; }
   .table-print-ensartes th.col-ens-fecha-ens-t { width: 5.5% !important; }
   .table-print-ensartes th.col-ens-fecha-ens-r { width: 5.5% !important; }
-  .table-print-ensartes th.col-ens-temporada { width: 3.5% !important; }
+  .table-print-ensartes th.col-ens-temporada { width: 5.5% !important; }
   .table-print-ensartes th.col-ens-fecha-cos-t { width: 5.5% !important; }
   .table-print-ensartes th.col-ens-fecha-cos-r { width: 5.5% !important; }
   .table-print-ensartes th.col-ens-plantas-cos { width: 5% !important; }
@@ -351,13 +350,13 @@ $COM2 = $conexion->query($slqCOMBO2);
               <th class="col-ens-semana" style="width: 50px;">Semana</th>
               <th class="col-ens-producto">Producto</th>
               <th class="col-ens-banco" style="width: 45px;">No Banco</th>
-              <th class="col-ens-variedad" style="min-width: 240px;">Nombre de la Variedad</th>
+              <th class="col-ens-variedad" style="min-width: 210px;">Nombre de la Variedad</th>
               <th class="col-ens-reemplazo" style="width: 80px;">Variedad Reemplazo</th>
               <th class="col-ens-plantas-prg" style="width: 60px;">#Plantas Programa</th>
               <th class="col-ens-plantas-ens" style="width: 60px;">#Plantas Ensarte</th>
               <th class="col-ens-fecha-ens-t">Fecha Ensarte Teórica</th>
               <th class="col-ens-fecha-ens-r">Fecha Ensarte Real</th>
-              <th class="col-ens-temporada" style="width: 50px;">Temporada</th>
+              <th class="col-ens-temporada" style="width: 75px;">Temporada</th>
               <th class="col-ens-fecha-cos-t">Fecha Cosecha Teórica</th>
               <th class="col-ens-fecha-cos-r" style="width: 75px;">Fecha Cosecha Real</th>
               <th class="col-ens-plantas-cos" style="width: 75px;">#Plantas Real Cosecha</th>
@@ -406,7 +405,7 @@ $COM2 = $conexion->query($slqCOMBO2);
                 <td></td>
                 <td style="white-space: nowrap !important;"><?php echo $fechaEnsarteFmt; ?></td>
                 <td></td>
-                <td><?php echo htmlspecialchars($f->cod_temporada ?? ''); ?></td>
+                <td style="white-space: nowrap !important;"><?php echo htmlspecialchars($f->cod_temporada ?? ''); ?></td>
                 <td style="white-space: nowrap !important;"><?php echo $fechaCosechaFmt; ?></td>
                 <td></td>
                 <td></td>

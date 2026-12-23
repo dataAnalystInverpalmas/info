@@ -188,9 +188,19 @@
         text-align: start;
         font-weight: 600;
     }
+    .dtk-pivot th.dtk-col-serie, .dtk-pivot td.dtk-col-serie {
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        background: #f8fafc;
+        min-width: 199px;
+        text-align: start;
+        font-weight: 600;
+    }
     .dtk-pivot thead th.dtk-col-flor,
     .dtk-pivot thead th.dtk-col-color,
-    .dtk-pivot thead th.dtk-col-item {
+    .dtk-pivot thead th.dtk-col-item,
+    .dtk-pivot thead th.dtk-col-serie {
         z-index: 4;
         background: #e2e8f0;
     }
@@ -212,9 +222,59 @@
     }
     .dtk-pivot tfoot td.dtk-col-flor,
     .dtk-pivot tfoot td.dtk-col-color,
-    .dtk-pivot tfoot td.dtk-col-item {
+    .dtk-pivot tfoot td.dtk-col-item,
+    .dtk-pivot tfoot td.dtk-col-serie {
         z-index: 3;
         background: #d5ede8;
+    }
+
+    /* Píldoras de sincronización con Evolución semanal de demanda */
+    .dtk-series-bar {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        padding: 0.45rem 0.65rem;
+        background: #f8fbfa;
+        border: 1px solid #dbe7e4;
+        border-radius: 10px;
+    }
+    .dtk-serie-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: 0.76rem;
+        font-weight: 600;
+        padding: 0.2rem 0.55rem;
+        border-radius: 999px;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #1e293b;
+        cursor: pointer;
+        user-select: none;
+        transition: all 0.15s ease;
+    }
+    .dtk-serie-pill:hover {
+        border-color: #00796B;
+        background: #f1f8f7;
+    }
+    .dtk-serie-pill.active {
+        border-color: #00796B;
+        background: #e6f4f1;
+        color: #0f5132;
+    }
+    .dtk-serie-pill.inactive {
+        opacity: 0.45;
+        text-decoration: line-through;
+        background: #f1f5f9;
+        color: #64748b;
+    }
+    .dtk-serie-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        display: inline-block;
+        flex-shrink: 0;
     }
 
     /* Comparador KPIs */
@@ -557,11 +617,42 @@
                 </div>
             </div>
 
-            <!-- Resumen por Flor y Color -->
+            <!-- Resumen por Flor y Color (Sincronizado con Evolución semanal de demanda) -->
             <div class="dtk-section-card mb-3">
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                    <h5 class="dtk-section-title">Resumen por Flor y Color</h5>
-                    <span class="small text-muted">Incluye subtotales por Semestre (S1: sem 01-26, S2: sem 27-53) y % de participación</span>
+                    <div>
+                        <h5 class="dtk-section-title" id="dtkTituloResumenFC">Resumen por Flor y Color</h5>
+                        <div class="small text-muted" id="dtkSubtituloResumenFC">Sincronizado con Evolución semanal de demanda • Incluye S1, S2 y % de participación</div>
+                    </div>
+                    <div class="d-flex align-items-center flex-wrap gap-2">
+                        <select id="dtkResumenFiltroSerie" class="form-select form-select-sm" style="width: 210px;" title="Filtrar serie de Evolución semanal de demanda (sincroniza gráfico y tabla)">
+                            <option value="__ALL__">Todas las series del gráfico</option>
+                        </select>
+                        <select id="dtkResumenFiltroFlor" class="form-select form-select-sm" style="width: 120px;" title="Filtrar por Flor (sincroniza tabla y gráfico)">
+                            <option value="">Todas (Flor)</option>
+                            <option value="CLA">CLA</option>
+                            <option value="CM0">CM0</option>
+                        </select>
+                        <div class="input-group input-group-sm" style="width: 205px;">
+                            <span class="input-group-text bg-light"><span class="material-icons" style="font-size:0.95rem;">search</span></span>
+                            <input type="text" id="dtkResumenBuscarFC" class="form-control" placeholder="Filtrar color o serie...">
+                        </div>
+                        <div class="btn-group dtk-agrupar-group btn-group-sm" role="group" aria-label="Vista de tabla resumen" id="dtkResumenVistaGroup">
+                            <button type="button" class="btn btn-outline-secondary active" data-vista="agrupador_fc" id="dtkBtnVistaAgrupadorFC" title="Desglosa las filas por Flor, Color y la agrupación seleccionada en Evolución semanal de demanda">
+                                Flor y Color + <span id="dtkLblVistaAgrupador">Mercado</span>
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" data-vista="flor_color" title="Consolida por Flor y Color únicamente con las series activas en Evolución semanal de demanda">
+                                Solo Flor y Color
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" data-vista="agrupador" id="dtkBtnVistaSoloAgrupador" title="Muestra exactamente las mismas filas que las líneas del gráfico Evolución semanal de demanda">
+                                Igual al gráfico
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="dtk-series-bar mb-2" id="dtkResumenSeriesBar">
+                    <span class="small text-muted fw-semibold me-1">Series en Evolución semanal:</span>
+                    <div class="d-flex align-items-center flex-wrap gap-1" id="dtkResumenSeriesPills"></div>
                 </div>
                 <div class="dtk-pivot-wrapper">
                     <table class="table table-sm table-striped dtk-pivot mb-0" id="dtkTablaResumenFC">
@@ -1097,4 +1188,4 @@
     window.DTK_INITIAL_RED = <?php echo json_encode($archivosRed, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
     window.DTK_DEFAULT_GRUPO = <?php echo json_encode($grupoPorDefecto, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
 </script>
-<script src="scripts/demanda_tika.js?v=6"></script>
+<script src="scripts/demanda_tika.js?v=7"></script>

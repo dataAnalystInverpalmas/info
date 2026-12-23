@@ -51,6 +51,8 @@ if ($appEnv === 'production') {
 
 // Configuración de seguridad en sesiones PHP
 if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+    ini_set('session.gc_maxlifetime', '10800');
+    ini_set('session.cookie_lifetime', '0');
     ini_set('session.cookie_httponly', '1');
     ini_set('session.use_only_cookies', '1');
     ini_set('session.cookie_samesite', 'Lax');

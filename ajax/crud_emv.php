@@ -18,18 +18,19 @@ switch ($opcion) {
     // 1 – INSERT cabecera
     // ---------------------------------------------------------------
     case '1':
-        $fecha     = isset($_POST['fecha'])     ? $_POST['fecha']     : '';
-        $maquila   = isset($_POST['maquila'])   ? $_POST['maquila']   : '';
-        $proveedor = isset($_POST['proveedor']) ? intval($_POST['proveedor']) : 0;
-        $remision  = isset($_POST['remision'])  ? $_POST['remision']  : '';
-        $destino   = isset($_POST['destino'])   ? intval($_POST['destino'])   : 0;
-        $material  = isset($_POST['material'])  ? $_POST['material']  : '';
+        $fecha       = isset($_POST['fecha'])       ? $_POST['fecha']       : '';
+        $maquila     = isset($_POST['maquila'])     ? $_POST['maquila']     : '';
+        $proveedor   = isset($_POST['proveedor'])   ? intval($_POST['proveedor']) : 0;
+        $remision    = isset($_POST['remision'])    ? $_POST['remision']    : '';
+        $destino     = isset($_POST['destino'])     ? intval($_POST['destino'])   : 0;
+        $material    = isset($_POST['material'])    ? $_POST['material']    : '';
+        $bd_esquejes = isset($_POST['bd_esquejes']) ? intval($_POST['bd_esquejes']) : 0;
 
         $stmt = $conexion->prepare(
-            "INSERT INTO entrada_material_vegetal (fecha, maquila, proveedor, remision, destino, material)
-             VALUES (?, ?, ?, ?, ?, ?)"
+            "INSERT INTO entrada_material_vegetal (fecha, maquila, proveedor, remision, destino, material, bd_esquejes)
+             VALUES (?, ?, ?, ?, ?, ?, ?)"
         );
-        $stmt->bind_param("ssisis", $fecha, $maquila, $proveedor, $remision, $destino, $material);
+        $stmt->bind_param("ssisisi", $fecha, $maquila, $proveedor, $remision, $destino, $material, $bd_esquejes);
         $stmt->execute();
         $new_id = $conexion->insert_id;
         $stmt->close();
@@ -40,19 +41,20 @@ switch ($opcion) {
     // 2 – UPDATE cabecera
     // ---------------------------------------------------------------
     case '2':
-        $fecha     = isset($_POST['fecha'])     ? $_POST['fecha']     : '';
-        $maquila   = isset($_POST['maquila'])   ? $_POST['maquila']   : '';
-        $proveedor = isset($_POST['proveedor']) ? intval($_POST['proveedor']) : 0;
-        $remision  = isset($_POST['remision'])  ? $_POST['remision']  : '';
-        $destino   = isset($_POST['destino'])   ? intval($_POST['destino'])   : 0;
-        $material  = isset($_POST['material'])  ? $_POST['material']  : '';
+        $fecha       = isset($_POST['fecha'])       ? $_POST['fecha']       : '';
+        $maquila     = isset($_POST['maquila'])     ? $_POST['maquila']     : '';
+        $proveedor   = isset($_POST['proveedor'])   ? intval($_POST['proveedor']) : 0;
+        $remision    = isset($_POST['remision'])    ? $_POST['remision']    : '';
+        $destino     = isset($_POST['destino'])     ? intval($_POST['destino'])   : 0;
+        $material    = isset($_POST['material'])    ? $_POST['material']    : '';
+        $bd_esquejes = isset($_POST['bd_esquejes']) ? intval($_POST['bd_esquejes']) : 0;
 
         $stmt = $conexion->prepare(
             "UPDATE entrada_material_vegetal
-             SET fecha=?, maquila=?, proveedor=?, remision=?, destino=?, material=?
+             SET fecha=?, maquila=?, proveedor=?, remision=?, destino=?, material=?, bd_esquejes=?
              WHERE id=?"
         );
-        $stmt->bind_param("ssisisi", $fecha, $maquila, $proveedor, $remision, $destino, $material, $id);
+        $stmt->bind_param("ssisisii", $fecha, $maquila, $proveedor, $remision, $destino, $material, $bd_esquejes, $id);
         $stmt->execute();
         $stmt->close();
         echo json_encode(['status' => 'ok']);
@@ -90,7 +92,8 @@ switch ($opcion) {
                     e.remision,
                     e.destino AS destino_id,
                     COALESCE(bd.nombre, e.destino) AS destino,
-                    e.material
+                    e.material,
+                    e.bd_esquejes
              FROM entrada_material_vegetal e
              LEFT JOIN breeders bp ON bp.id = e.proveedor
              LEFT JOIN breeders bd ON bd.id = e.destino
@@ -110,7 +113,7 @@ switch ($opcion) {
             $types .= 's';
         }
 
-        $sql .= " ORDER BY e.fecha DESC, e.id DESC";
+        $sql .= " ORDER BY e.id DESC";
 
         $stmt = $conexion->prepare($sql);
         if (!$stmt) {
@@ -142,7 +145,7 @@ switch ($opcion) {
              FROM entrada_material_vegetal_detalle d
              LEFT JOIN ld_variedades v ON v.codigo = d.variedad
              WHERE d.entrada_id=?
-             ORDER BY d.id ASC"
+             ORDER BY d.id DESC"
         );
         $stmt->bind_param("i", $entrada_id);
         $stmt->execute();
@@ -263,7 +266,7 @@ switch ($opcion) {
             $types .= 's';
         }
 
-        $sql .= ' ORDER BY e.fecha DESC, e.id DESC, d.id ASC';
+        $sql .= ' ORDER BY e.id DESC, d.id DESC';
 
         $stmt = $conexion->prepare($sql);
         if (!$stmt) {
@@ -280,6 +283,18 @@ switch ($opcion) {
         }
         $stmt->close();
         echo json_encode($data);
+        break;
+
+    // ---------------------------------------------------------------
+    // 9 – UPDATE rapido bd_esquejes en cabecera
+    // ---------------------------------------------------------------
+    case '9':
+        $bd_esquejes = isset($_POST['bd_esquejes']) ? intval($_POST['bd_esquejes']) : 0;
+        $stmt = $conexion->prepare("UPDATE entrada_material_vegetal SET bd_esquejes=? WHERE id=?");
+        $stmt->bind_param("ii", $bd_esquejes, $id);
+        $stmt->execute();
+        $stmt->close();
+        echo json_encode(['status' => 'ok']);
         break;
 
     // ---------------------------------------------------------------

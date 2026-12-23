@@ -898,6 +898,7 @@ class DemandaTika
         $semanasSet = [];
         $itemsPorClave = [];
         $coloresPorClave = [];
+        $gruposFlorColorPorClave = [];
         $variedadesPorFlor = [];
         $resumenAgg = [];
 
@@ -960,6 +961,8 @@ class DemandaTika
                 $gKey = $color;
             } elseif ($agruparResumen === 'flor') {
                 $gKey = $flor;
+            } elseif ($agruparResumen === 'flor_color') {
+                $gKey = $flor . ' · ' . $color;
             } elseif ($agruparResumen === 'submercado') {
                 $gKey = trim((string)$row['submercado']);
             } elseif ($agruparResumen === 'grupo_demanda') {
@@ -967,9 +970,26 @@ class DemandaTika
             } else {
                 $gKey = trim((string)$row['mercado']);
             }
-            if ($gKey !== '') {
-                $resumenAgg[$gKey][$semana] = ($resumenAgg[$gKey][$semana] ?? 0.0) + $cantidad;
+            if ($gKey === '') {
+                $gKey = 'SIN CLASIFICAR';
             }
+            $resumenAgg[$gKey][$semana] = ($resumenAgg[$gKey][$semana] ?? 0.0) + $cantidad;
+
+            $claveGFC = $gKey . '|' . $flor . '|' . $color;
+            if (!isset($gruposFlorColorPorClave[$claveGFC])) {
+                $gruposFlorColorPorClave[$claveGFC] = [
+                    'grupo'   => $gKey,
+                    'flor'    => $flor,
+                    'color'   => $color,
+                    'valores' => [],
+                    's1'      => 0.0,
+                    's2'      => 0.0,
+                    'total'   => 0.0,
+                ];
+            }
+            $gruposFlorColorPorClave[$claveGFC]['valores'][$semana] = ($gruposFlorColorPorClave[$claveGFC]['valores'][$semana] ?? 0.0) + $cantidad;
+            $gruposFlorColorPorClave[$claveGFC]['total'] += $cantidad;
+            $gruposFlorColorPorClave[$claveGFC][$esS1 ? 's1' : 's2'] += $cantidad;
         }
 
         $semanas = array_keys($semanasSet);
@@ -977,6 +997,7 @@ class DemandaTika
 
         ksort($itemsPorClave, SORT_NATURAL | SORT_FLAG_CASE);
         ksort($coloresPorClave, SORT_NATURAL | SORT_FLAG_CASE);
+        ksort($gruposFlorColorPorClave, SORT_NATURAL | SORT_FLAG_CASE);
         ksort($resumenAgg, SORT_NATURAL | SORT_FLAG_CASE);
 
         $totalesPorSemana = array_fill_keys($semanas, 0.0);
@@ -1009,6 +1030,13 @@ class DemandaTika
             $resumenFlorColor[] = $fc;
         }
 
+        $resumenGrupoFlorColor = [];
+        foreach ($gruposFlorColorPorClave as $gfc) {
+            $gfc['promedio'] = round($gfc['total'] / $numSemanasCount, 2);
+            $gfc['participacion'] = $totalGeneral > 0 ? round(($gfc['total'] / $totalGeneral) * 100, 2) : 0.0;
+            $resumenGrupoFlorColor[] = $gfc;
+        }
+
         $semanaPico = '';
         $cantidadPico = 0.0;
         foreach ($totalesPorSemana as $sem => $val) {
@@ -1037,23 +1065,24 @@ class DemandaTika
         }
 
         return [
-            'ok'               => true,
-            'filters'          => $filters,
-            'semanas'          => $semanas,
-            'filas'            => $filas,
-            'resumenFlorColor' => $resumenFlorColor,
-            'totalesPorSemana' => $totalesPorSemana,
-            'totalGeneral'     => round($totalGeneral, 2),
-            'totalS1'          => round($totalS1, 2),
-            'totalS2'          => round($totalS2, 2),
-            'promedioSemanal'  => $promedioSemanal,
-            'totalVariedades'  => count($filas),
-            'variedadesPorFlor'=> $conteoVarFlor,
-            'semanaPico'       => $semanaPico,
-            'cantidadPico'     => round($cantidadPico, 2),
-            'agrupador'        => $agruparResumen,
-            'gruposResumen'    => array_keys($resumen),
-            'resumen'          => $resumen,
+            'ok'                    => true,
+            'filters'               => $filters,
+            'semanas'               => $semanas,
+            'filas'                 => $filas,
+            'resumenFlorColor'      => $resumenFlorColor,
+            'resumenGrupoFlorColor' => $resumenGrupoFlorColor,
+            'totalesPorSemana'      => $totalesPorSemana,
+            'totalGeneral'          => round($totalGeneral, 2),
+            'totalS1'               => round($totalS1, 2),
+            'totalS2'               => round($totalS2, 2),
+            'promedioSemanal'       => $promedioSemanal,
+            'totalVariedades'       => count($filas),
+            'variedadesPorFlor'     => $conteoVarFlor,
+            'semanaPico'            => $semanaPico,
+            'cantidadPico'          => round($cantidadPico, 2),
+            'agrupador'             => $agruparResumen,
+            'gruposResumen'         => array_keys($resumen),
+            'resumen'               => $resumen,
         ];
     }
 
@@ -1743,9 +1772,10 @@ class DemandaTika
             'ok'               => false,
             'message'          => $message,
             'semanas'          => [],
-            'filas'            => [],
-            'resumenFlorColor' => [],
-            'totalesPorSemana' => [],
+            'filas'                 => [],
+            'resumenFlorColor'      => [],
+            'resumenGrupoFlorColor' => [],
+            'totalesPorSemana'      => [],
             'totalGeneral'     => 0,
             'totalS1'          => 0,
             'totalS2'          => 0,

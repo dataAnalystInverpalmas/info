@@ -19,6 +19,10 @@
             <span class="material-icons">filter_alt</span>
             <span id="btnToggleFiltrosRFvText">Filtros</span>
         </button>
+        <button type="button" class="btn btn-brand-green d-flex align-items-center" id="btnExportarExcelRFv" onclick="exportarReportFvExcel()" title="Exportar resultados filtrados a Excel (.xlsx)">
+            <span class="material-icons me-1" style="font-size:18px;">file_download</span>
+            <span id="btnExportarExcelRFvText">Exportar Excel</span>
+        </button>
         <a href="index.php?report=florero_perfil" class="btn btn-outline-brand-green d-flex align-items-center">
             <span class="material-icons me-1" style="font-size:18px;">insights</span> Ver Perfil de Variedades
         </a>
@@ -140,4 +144,4 @@ function toggleReportFvSidebar() {
 }
 </script>
 
-<script src="scripts/scripts_reportsFV.js"></script>
+<script src="scripts/scripts_reportsFV.js?v=2"></script>
