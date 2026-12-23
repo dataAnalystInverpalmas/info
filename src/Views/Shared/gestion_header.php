@@ -24,7 +24,7 @@ $gestionSections = [
         'description' => 'Ejecución operativa'
     ],
     'kanban' => [
-        'label' => 'Kanban',
+        'label' => 'Tablero',
         'href' => 'index.php?report=kanban',
         'icon' => 'view_kanban',
         'description' => 'Flujo por estado'

@@ -14,6 +14,7 @@ class DemandaTikaController extends BaseController
         'submercado'    => 'Submercado',
         'color'         => 'Color',
         'flor'          => 'Flor',
+        'flor_color'    => 'Flor y Color',
         'grupo_demanda' => 'Grupo de demanda',
     ];
 

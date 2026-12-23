@@ -33,6 +33,9 @@
                 <span class="material-icons">filter_list</span>
                 <span>Filtros</span>
             </button>
+            <button id="btnMountFromProgram" class="btn btn-outline-success btn-sm d-inline-flex align-items-center" style="border-radius:8px; font-weight:600; padding:0.42rem 0.85rem;">
+                <span class="material-icons mr-1" style="font-size:1.1rem;">sync_alt</span> Montar desde Programa
+            </button>
             <button id="btnNewF" class="btn btn-crud-new">
                 <span class="material-icons">add</span> Nuevo Registro
             </button>
@@ -85,6 +88,7 @@
                                 <label class="filter-label" for="ff_bloque">Bloque</label>
                                 <select id="ff_bloque" class="form-control">
                                     <option value="">Todos</option>
+                                    <option value="SIN_BLOQUE">Sin bloque</option>
                                     <?php foreach ($bloques as $b): ?>
                                         <option value="<?php echo htmlspecialchars($b); ?>"><?php echo htmlspecialchars($b); ?></option>
                                     <?php endforeach; ?>
@@ -319,6 +323,98 @@
                 </button>
                 <button type="button" id="saveProgramf" class="btn btn-brand-green btn-sm px-4">
                     <span class="material-icons align-middle mr-1" style="font-size: 1rem;">save</span> Guardar Datos
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Montar desde Programa (program -> programf) -->
+<div class="modal fade crud-modal" id="mountProgramfModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="crud-modal-header-icon mr-3">
+                    <span class="material-icons text-brand-green">sync_alt</span>
+                </div>
+                <div>
+                    <h5 class="modal-title font-weight-bold">Montar datos de Programa en Programa por Finca</h5>
+                    <p class="modal-subtitle text-muted">Consolida por Variedad + Ciclo + Fecha Siembra (sumando camas y plantas)</p>
+                </div>
+                <button type="button" class="close ml-auto" data-dismiss="modal" aria-label="Cerrar">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <form id="mountProgramfForm">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label class="form-label font-weight-bold small text-dark">Programa</label>
+                                <input type="number" class="form-control" name="programa" id="mpf_programa" value="2027" required>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label class="form-label font-weight-bold small text-dark">Estado</label>
+                                <select class="form-control" name="estado" id="mpf_estado">
+                                    <option value="1" selected>1 (Activo)</option>
+                                    <option value="0">0 (Inactivo)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label class="form-label font-weight-bold small text-dark">Fecha Siembra Desde</label>
+                                <input type="date" class="form-control" name="fecha_inicio" id="mpf_fecha_inicio">
+                                <small class="form-text text-muted">Opcional</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label class="form-label font-weight-bold small text-dark">Fecha Siembra Hasta</label>
+                                <input type="date" class="form-control" name="fecha_fin" id="mpf_fecha_fin" value="2027-02-07" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row mt-2">
+                        <div class="col-md-5">
+                            <div class="form-group">
+                                <label class="form-label font-weight-bold small text-dark">Finca Destino</label>
+                                <input type="text" class="form-control" name="finca" id="mpf_finca" value="INVERPALMAS" required>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label class="form-label font-weight-bold small text-dark">Bloque Destino</label>
+                                <input type="number" class="form-control" name="bloque" id="mpf_bloque" placeholder="Sin asignar (NULL)">
+                                <small class="form-text text-muted">Dejar vacío para NULL</small>
+                            </div>
+                        </div>
+                        <div class="col-md-4 d-flex align-items-center">
+                            <div class="form-check mt-3">
+                                <input type="checkbox" class="form-check-input" id="mpf_reemplazar" name="reemplazar" value="1">
+                                <label class="form-check-label small font-weight-bold text-dark" for="mpf_reemplazar">
+                                    Reemplazar existentes en ese rango/finca
+                                </label>
+                                <small class="form-text text-muted">Si no se marca, solo inserta los que falten.</small>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+
+                <div id="mpf_preview_box" class="mt-3 p-3 rounded" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; font-size:0.86rem;"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm px-3" data-dismiss="modal">
+                    <span class="material-icons align-middle mr-1" style="font-size: 1rem;">close</span> Cerrar
+                </button>
+                <button type="button" id="btnPreviewMountProgramf" class="btn btn-outline-info btn-sm px-3">
+                    <span class="material-icons align-middle mr-1" style="font-size: 1rem;">visibility</span> Simular / Previsualizar
+                </button>
+                <button type="button" id="btnExecuteMountProgramf" class="btn btn-brand-green btn-sm px-4">
+                    <span class="material-icons align-middle mr-1" style="font-size: 1rem;">cloud_upload</span> Ejecutar Montaje
                 </button>
             </div>
         </div>

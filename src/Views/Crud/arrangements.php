@@ -8,7 +8,7 @@
                 <span class="material-icons">tune</span>
             </div>
             <div>
-                <h4 class="crud-page-title">CRUD Arrangements</h4>
+                <h4 class="crud-page-title">Configuración de Aplicaciones</h4>
                 <div class="crud-page-subtitle">
                     <span class="crud-page-badge">Tabla arrangements</span>
                     <span class="text-muted d-none d-sm-inline">• Configuración de labores, mezclas y aplicaciones</span>
@@ -21,7 +21,7 @@
                 <span id="btnToggleSidebarText">Ocultar filtros</span>
             </button>
             <button id="btnNewArrangements" class="btn btn-crud-new">
-                <span class="material-icons">add</span> Nuevo Arrangement
+                <span class="material-icons">add</span> Nueva Configuración
             </button>
         </div>
     </div>

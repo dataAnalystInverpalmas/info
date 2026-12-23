@@ -81,8 +81,7 @@ include_once('funciones/conexion.php');
       <div><label for="fpFlor">Flor</label><select id="fpFlor" class="form-control form-control-sm"></select></div>
       <div><label for="fpOrigen">Origen</label><select id="fpOrigen" class="form-control form-control-sm"></select></div>
       <div><label for="fpTipo">Tipo</label><select id="fpTipo" class="form-control form-control-sm"></select></div>
-      <div><label for="fpViaje">Viaje simulado</label>
-        <select id="fpViaje" class="form-control form-control-sm"><option value="">Todos</option><option value="1">Con viaje</option><option value="0">Sin viaje</option></select></div>
+      <div><label for="fpObs">Observaciones contiene</label><input type="text" id="fpObs" class="form-control form-control-sm" placeholder="Texto en observaciones..."></div>
       <div><label for="fpGranel">Guarde granel</label>
         <select id="fpGranel" class="form-control form-control-sm"><option value="">Todos</option><option value="1">Sí</option><option value="0">No</option></select></div>
       <div><label for="fpDesc">Descripción contiene</label><input type="text" id="fpDesc" class="form-control form-control-sm"></div>

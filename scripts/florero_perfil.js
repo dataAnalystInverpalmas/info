@@ -177,10 +177,10 @@
 
   function aplicar() {
     var b = $('fpBuscar').value.trim().toLowerCase(), fl = $('fpFlor').value, or = $('fpOrigen').value,
-      ti = $('fpTipo').value, vi = $('fpViaje').value, gr = $('fpGranel').value, de = $('fpDesc').value.trim().toLowerCase();
+      ti = $('fpTipo').value, ob = $('fpObs').value.trim().toLowerCase(), gr = $('fpGranel').value, de = $('fpDesc').value.trim().toLowerCase();
     FIL = ALL.filter(function (f) {
       return (!b || f.variedad.toLowerCase().indexOf(b) >= 0) && (!fl || f.producto === fl) && (!or || f.origen === or) &&
-        (!ti || f.tipo === ti) && (vi === '' || f.viaje === +vi) && (gr === '' || f.granel === +gr) &&
+        (!ti || f.tipo === ti) && (!ob || (f.observacion || '').toLowerCase().indexOf(ob) >= 0) && (gr === '' || f.granel === +gr) &&
         (!de || (f.grupo_descripcion || '').toLowerCase().indexOf(de) >= 0);
     });
     var vars = uniq(FIL.map(function (f) { return f.variedad; }));
@@ -606,7 +606,7 @@
   }
 
   function limpiar() {
-    ['fpBuscar', 'fpFlor', 'fpOrigen', 'fpTipo', 'fpViaje', 'fpGranel', 'fpDesc'].forEach(function (id) { $(id).value = ''; });
+    ['fpBuscar', 'fpFlor', 'fpOrigen', 'fpTipo', 'fpObs', 'fpGranel', 'fpDesc'].forEach(function (id) { $(id).value = ''; });
     aplicar();
   }
 
@@ -618,8 +618,8 @@
 
   $('fpCargar').onclick = cargar;
   $('fpLimpiar').onclick = limpiar;
-  ['fpBuscar', 'fpDesc'].forEach(function (id) { $(id).addEventListener('input', aplicar); });
-  ['fpFlor', 'fpOrigen', 'fpTipo', 'fpViaje', 'fpGranel'].forEach(function (id) { $(id).addEventListener('change', aplicar); });
+  ['fpBuscar', 'fpObs', 'fpDesc'].forEach(function (id) { $(id).addEventListener('input', aplicar); });
+  ['fpFlor', 'fpOrigen', 'fpTipo', 'fpGranel'].forEach(function (id) { $(id).addEventListener('change', aplicar); });
   $('fpTabs').addEventListener('click', function (e) {
     var b = e.target.closest('.fp-tab'); if (!b || !ALL.length && !FIL.length && st.tab === b.dataset.tab) return;
     st.tab = b.dataset.tab; renderTab();

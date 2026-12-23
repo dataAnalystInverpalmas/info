@@ -1,212 +1,329 @@
 <?php
 //////////////conexion////////////////////
-include ('../funciones/conexion.php');
-//funciones personalizadas
-//carbon
-require "../vendor/autoload.php";
-use Carbon\Carbon;
-use PhpOffice\PhpSpreadsheet\IOFactory;
-use PhpOffice\PhpSpreadsheet\Shared\Date as SpreadsheetDate;
-
+require_once dirname(__DIR__) . '/funciones/conexion.php';
+require_once dirname(__DIR__) . '/vendor/autoload.php';
 ///////////////////////////////////////////
 
-	function normalizeTextCell($value) {
-		if ($value === null) {
-			return null;
-		}
-
-		$value = trim((string) $value);
-		return $value === '' ? null : $value;
-	}
-
-	function normalizeNumericCell($value) {
-		if ($value === null || $value === '') {
-			return null;
-		}
-
-		if (is_string($value)) {
-			$value = trim($value);
-			if ($value === '') {
-				return null;
-			}
-		}
-
-		return is_numeric($value) ? $value + 0 : null;
-	}
-
-	function normalizeDateCell($sheet, $column, $row) {
-		$cell = $sheet->getCell($column . $row);
-		$value = $cell->getCalculatedValue();
-
-		if ($value === null || $value === '') {
-			return null;
-		}
-
-		if (SpreadsheetDate::isDateTime($cell)) {
-			try {
-				return SpreadsheetDate::excelToDateTimeObject($value)->format('Y-m-d');
-			} catch (Exception $e) {
-				return null;
-			}
-		}
-
-		if (is_numeric($value)) {
-			try {
-				return SpreadsheetDate::excelToDateTimeObject($value)->format('Y-m-d');
-			} catch (Exception $e) {
-				return null;
-			}
-		}
-
-		$value = trim((string) $value);
-		if ($value === '') {
-			return null;
-		}
-
-		$formats = array('Y-m-d', 'd/m/Y', 'm/d/Y', 'd-m-Y', 'Y/m/d');
-		foreach ($formats as $format) {
-			$date = Carbon::createFromFormat($format, $value);
-			if ($date !== false) {
-				return $date->format('Y-m-d');
-			}
-		}
-
+/**
+ * Convierte Semana en formato YYWW al Jueves (día 4 ISO) de esa semana (formato Y-m-d).
+ */
+function yywwToIsoThursday($yyww)
+{
+	$yyww = trim((string) $yyww);
+	if (!preg_match('/^\d{4}$/', $yyww)) {
 		return null;
 	}
+	$year = 2000 + intval(substr($yyww, 0, 2));
+	$week = intval(substr($yyww, 2, 2));
+	if ($week < 1 || $week > 53) {
+		return null;
+	}
+	$dt = new DateTime();
+	$dt->setISODate($year, $week, 4); // Día 4 ISO = Jueves
+	return $dt->format('Y-m-d');
+}
 
-	$nombrearchivo='../archivos/tabla_presupuesto.xlsx';
-	$objPHPExcel=IOFactory::load($nombrearchivo);
-	$sheet = $objPHPExcel->setActiveSheetIndex(0);
-	$numRows=$sheet->getHighestRow();
-	$y=date("Y");
-	$resumen = array(
-		'insertados' => 0,
-		'actualizados' => 0,
-		'omitidos' => 0,
-		'errores' => array(),
-		'actualizaciones' => array(),
-		'inserciones' => array()
-	);
+// Por seguridad, ejecuta en modo simulación (dry-run) a menos que se pase ?execute=1 o --execute
+$isCli = (php_sapi_name() === 'cli');
+$dryRun = true;
+if ($isCli) {
+	if (in_array('--execute', $argv ?? array(), true)) {
+		$dryRun = false;
+	}
+} else {
+	if (isset($_GET['execute']) && $_GET['execute'] === '1') {
+		$dryRun = false;
+	}
+}
 
-	for ($i=2;$i<=$numRows;$i++){
+$nombrearchivo = dirname(__DIR__) . '/archivos/esquejes_futuros.csv';
+if (!file_exists($nombrearchivo)) {
+	if (!headers_sent()) {
+		header('Content-Type: application/json; charset=utf-8');
+	}
+	die(json_encode(array('error' => 'No se encontró el archivo CSV: ' . $nombrearchivo), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+}
 
-		$producto=normalizeTextCell($sheet->getCell('A'.$i)->getCalculatedValue());
-		$color=normalizeTextCell($sheet->getCell('B'.$i)->getCalculatedValue());
-		$variedad=normalizeTextCell($sheet->getCell('C'.$i)->getCalculatedValue());
-		$ciclo=normalizeNumericCell($sheet->getCell('D'.$i)->getCalculatedValue());
-		$fecha_siembra=normalizeDateCell($sheet, 'E', $i);
-		$fecha_ensarte=normalizeDateCell($sheet, 'F', $i);
-		$fecha_cosecha=normalizeDateCell($sheet, 'G', $i);
-		$temporada_obj=normalizeTextCell($sheet->getCell('H'.$i)->getCalculatedValue());
-		$ncamas=normalizeNumericCell($sheet->getCell('I'.$i)->getCalculatedValue());
-		$programa=normalizeNumericCell($sheet->getCell('J'.$i)->getCalculatedValue());
-		$casa_id=normalizeNumericCell($sheet->getCell('K'.$i)->getCalculatedValue());
-		$raiz=normalizeNumericCell($sheet->getCell('L'.$i)->getCalculatedValue());
-		$ferradica=normalizeTextCell($sheet->getCell('M'.$i)->getCalculatedValue());
-		$cantidad_pedida=normalizeNumericCell($sheet->getCell('N'.$i)->getCalculatedValue());
+$programaObjetivo = 2027;
 
-		if ($producto === null && $variedad === null && $fecha_siembra === null && $casa_id === null) {
-			$resumen['omitidos']++;
-			continue;
+// Cargar catálogo de variedades (con producto y color) para validación y enriquecimiento
+$catalogoVariedades = array();
+$rv = $conexion->query("SELECT UPPER(TRIM(nombre)) AS v, MAX(producto) AS producto, MAX(color) AS color FROM varieties WHERE nombre IS NOT NULL GROUP BY UPPER(TRIM(nombre))");
+if ($rv) {
+	while ($r = $rv->fetch_assoc()) {
+		$catalogoVariedades[$r['v']] = array(
+			'producto' => $r['producto'] !== null ? strtoupper(trim($r['producto'])) : null,
+			'color' => $r['color'] !== null ? strtoupper(trim($r['color'])) : null
+		);
+	}
+}
+
+// Cargar picos por variedad desde program_peaks para el programa objetivo
+$picosPorVariedad = array();
+$rp = $conexion->query("SELECT UPPER(TRIM(variedad)) AS v, pico FROM program_peaks WHERE programa = " . intval($programaObjetivo));
+if ($rp) {
+	while ($r = $rp->fetch_assoc()) {
+		$picosPorVariedad[$r['v']] = intval($r['pico']);
+	}
+}
+
+// Cargar temporadas desde seasons indexadas por fecha_pico (Y-m-d)
+$temporadasPorFechaPico = array();
+$rs = $conexion->query("SELECT fecha_pico, nombre FROM seasons WHERE fecha_pico IS NOT NULL");
+if ($rs) {
+	while ($r = $rs->fetch_assoc()) {
+		$temporadasPorFechaPico[$r['fecha_pico']] = strtoupper(trim($r['nombre']));
+	}
+}
+
+$fh = fopen($nombrearchivo, 'r');
+$headers = fgetcsv($fh);
+
+$resumen = array(
+	'modo' => $dryRun ? 'DRY_RUN (SIMULACION - SIN GUARDAR)' : 'EJECUCION_REAL',
+	'archivo' => '../archivos/esquejes_futuros.csv',
+	'filas_csv' => 0,
+	'filas_filtradas_2653_2752' => 0,
+	'insertados' => 0,
+	'actualizados' => 0,
+	'omitidos_fuera_rango' => 0,
+	'fallidos' => 0,
+	'total_ncamas' => 0,
+	'total_cantidad_pedida' => 0,
+	'errores' => array(),
+	'inserciones' => array()
+);
+
+$sqlInsert = "INSERT INTO program (
+	programa, producto, color, variedad, ciclo, fecha_siembra, temporada_obj,
+	pico, ncamas, plantas, casa_id, raiz,
+	pm, ferradica, estado, adicional, cantidad_pedida
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+$stmt = null;
+if (!$dryRun) {
+	$stmt = $conexion->prepare($sqlInsert);
+	if (!$stmt) {
+		if (!headers_sent()) {
+			header('Content-Type: application/json; charset=utf-8');
 		}
+		die(json_encode(array('error' => 'Error preparando INSERT: ' . $conexion->error), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+	}
+}
 
-		if ($variedad === null || $ciclo === null || $fecha_siembra === null || $casa_id === null || $raiz === null) {
-			$resumen['omitidos']++;
+$filaCsv = 1; // La fila 1 corresponde a los encabezados
+while (($row = fgetcsv($fh)) !== false) {
+	$filaCsv++;
+	if (count($row) === 1 && $row[0] === null) {
+		continue;
+	}
+	$resumen['filas_csv']++;
+
+	$rawVariedad = trim($row[0] ?? '');
+	$rawColor    = trim($row[1] ?? '');
+	$rawCiclo    = trim($row[3] ?? '');
+	$rawCantidad = trim($row[4] ?? '');
+	$rawSemana   = trim($row[5] ?? '');
+	$rawArranque = trim($row[6] ?? '');
+	$rawFiesta   = trim($row[9] ?? '');
+	$rawFlor     = trim($row[11] ?? '');
+
+	// 1. Filtro de semana: solo entre 2653 y 2752 (inclusive)
+	if (!preg_match('/^\d{4}$/', $rawSemana)) {
+		$resumen['omitidos_fuera_rango']++;
+		continue;
+	}
+	$semanaInt = intval($rawSemana);
+	if ($semanaInt < 2653 || $semanaInt > 2752) {
+		$resumen['omitidos_fuera_rango']++;
+		continue;
+	}
+
+	$resumen['filas_filtradas_2653_2752']++;
+
+	// 6. Variedad: convertir guion bajo a espacio
+	$variedad = strtoupper(trim(str_replace('_', ' ', $rawVariedad)));
+	if ($variedad === '' || !isset($catalogoVariedades[$variedad])) {
+		$resumen['fallidos']++;
+		$resumen['errores'][] = array(
+			'fila' => $filaCsv,
+			'motivo' => 'Variedad vacía o no existe en el sistema',
+			'variedad' => $variedad
+		);
+		continue;
+	}
+
+	// 8. Ciclo: pasar el valor del CSV tal cual (1 o 2)
+	if (!in_array($rawCiclo, array('1', '2'), true)) {
+		$resumen['fallidos']++;
+		$resumen['errores'][] = array(
+			'fila' => $filaCsv,
+			'motivo' => 'Ciclo distinto de 1 o 2',
+			'variedad' => $variedad,
+			'ciclo' => $rawCiclo
+		);
+		continue;
+	}
+	$ciclo = intval($rawCiclo);
+
+	// 5. Cantidad: quitar separadores de miles con punto y cargar en Cantidad Pedida
+	$cantidadLimpia = str_replace('.', '', $rawCantidad);
+	if ($cantidadLimpia === '' || !is_numeric($cantidadLimpia) || intval($cantidadLimpia) <= 0) {
+		$resumen['fallidos']++;
+		$resumen['errores'][] = array(
+			'fila' => $filaCsv,
+			'motivo' => 'Cantidad vacía o no numérica',
+			'variedad' => $variedad,
+			'cantidad' => $rawCantidad
+		);
+		continue;
+	}
+	$cantidad_pedida = intval($cantidadLimpia);
+
+	// 7. Fecha Siembra: convertir Semana (YYWW) a jueves de la semana ISO
+	$fecha_siembra = yywwToIsoThursday($rawSemana);
+	if ($fecha_siembra === null) {
+		$resumen['fallidos']++;
+		$resumen['errores'][] = array(
+			'fila' => $filaCsv,
+			'motivo' => 'Semana inválida para conversión a fecha ISO',
+			'variedad' => $variedad,
+			'semana' => $rawSemana
+		);
+		continue;
+	}
+
+	// 2. Casa ID = 9 para todas, excepto RODAS, VERONA y FRONTERA que van con Casa ID = 4
+	$casa_id = in_array($variedad, array('RODAS', 'VERONA', 'FRONTERA'), true) ? 4 : 9;
+
+	// 3. PM = 1 para todas las filas
+	$pm = 1;
+
+	// 4. Estado = 1 para todas las filas
+	$estado = 1;
+
+	// Pico desde program_peaks (por programa y variedad) y temporada_obj sumando pico semanas a fecha_siembra
+	$programa = $programaObjetivo;
+	$pico = isset($picosPorVariedad[$variedad]) ? $picosPorVariedad[$variedad] : null;
+	$temporada_obj = strtoupper($rawFiesta);
+	if ($pico !== null) {
+		$dtPico = new DateTime($fecha_siembra);
+		$dtPico->modify('+' . $pico . ' weeks');
+		$fechaPicoStr = $dtPico->format('Y-m-d');
+		if (isset($temporadasPorFechaPico[$fechaPicoStr])) {
+			$temporada_obj = $temporadasPorFechaPico[$fechaPicoStr];
+		}
+	}
+
+	$varProd   = $catalogoVariedades[$variedad]['producto'] ?? null;
+	$varColor  = $catalogoVariedades[$variedad]['color'] ?? null;
+	$producto  = ($varProd !== null && $varProd !== '') ? $varProd : ($rawFlor !== '' ? strtoupper($rawFlor) : null);
+	$color     = ($varColor !== null && $varColor !== '') ? $varColor : ($rawColor !== '' ? strtoupper(str_replace('_', ' ', $rawColor)) : null);
+	$ncamas    = $cantidad_pedida / 960;
+	$plantas   = $cantidad_pedida;
+	$raiz      = 1;
+	$ferradica = $rawArranque;
+	$adicional = 0;
+
+	if (!$dryRun) {
+		$stmt->bind_param(
+			'isssissidiiiisiii',
+			$programa,
+			$producto,
+			$color,
+			$variedad,
+			$ciclo,
+			$fecha_siembra,
+			$temporada_obj,
+			$pico,
+			$ncamas,
+			$plantas,
+			$casa_id,
+			$raiz,
+			$pm,
+			$ferradica,
+			$estado,
+			$adicional,
+			$cantidad_pedida
+		);
+		if (!$stmt->execute()) {
+			$resumen['fallidos']++;
 			$resumen['errores'][] = array(
-				'fila' => $i,
-				'motivo' => 'Campos clave incompletos',
+				'fila' => $filaCsv,
+				'motivo' => $stmt->error,
 				'variedad' => $variedad,
-				'ciclo' => $ciclo,
-				'fecha_siembra' => $fecha_siembra,
-				'casa_id' => $casa_id,
-				'raiz' => $raiz
+				'fecha_siembra' => $fecha_siembra
 			);
 			continue;
 		}
-
-		$producto=$producto === null ? null : strtoupper($producto);
-		$temporada_obj=$temporada_obj === null ? null : strtoupper($temporada_obj);
-		$variedad=strtoupper($variedad);
-		//$fecha_siembra=date('Y-m-d',$fechai);
-		//consulta de registro actual
-		$consulta = "SELECT id FROM program WHERE estado=1 AND variedad='$variedad' AND ciclo=$ciclo AND fecha_siembra='$fecha_siembra' AND casa_id=$casa_id AND raiz=$raiz LIMIT 1";
-		$query = $conexion->query($consulta);
-		if (!$query) {
-			$resumen['errores'][] = array('fila' => $i, 'motivo' => $conexion->error, 'sql' => $consulta);
-			continue;
-		}
-		$cuenta = $query->fetch_row();
-		$id = $cuenta['0'];
-
-		if (($query->num_rows>0)) {
-
-			$actualizar = "UPDATE program set ncamas=$ncamas,casa_id=$casa_id,ciclo=$ciclo, raiz=$raiz, ferradica='$ferradica' WHERE id=$id ";
-			$qact = $conexion->query($actualizar);
-			if (!$qact) {
-				$resumen['errores'][] = array('fila' => $i, 'motivo' => $conexion->error, 'sql' => $actualizar);
-				continue;
-			}
-			$resumen['actualizados']++;
-			$resumen['actualizaciones'][] = array('fila' => $i, 'id' => $id, 'variedad' => $variedad, 'fecha_siembra' => $fecha_siembra, 'casa_id' => $casa_id, 'raiz' => $raiz);
-
-		}else{
-
-			$sql="INSERT INTO program (producto,color,variedad,ciclo,fecha_siembra,fecha_ensarte,fecha_cosecha,temporada_obj,ncamas,programa,casa_id,raiz,ferradica,cantidad_pedida)";
-			$sql=$sql." VALUES (".
-				($producto === null ? "NULL" : "'$producto'").",".
-				($color === null ? "NULL" : "'$color'").",".
-				"'$variedad',".
-				$ciclo.",".
-				"'$fecha_siembra',".
-				($fecha_ensarte === null ? "NULL" : "'$fecha_ensarte'").",".
-				($fecha_cosecha === null ? "NULL" : "'$fecha_cosecha'").",".
-				($temporada_obj === null ? "NULL" : "'$temporada_obj'").",".
-				($ncamas === null ? "NULL" : $ncamas).",".
-				($programa === null ? "NULL" : $programa).",".
-				$casa_id.",".
-				$raiz.",".
-				($ferradica === null ? "NULL" : "'$ferradica'").",".
-				($cantidad_pedida === null ? "NULL" : $cantidad_pedida).")";
-			$result=$conexion->query($sql);
-
-			if (!$result){
-				$resumen['errores'][] = array('fila' => $i, 'motivo' => $conexion->error, 'sql' => $sql);
-				continue;
-			}
-			$resumen['insertados']++;
-			$resumen['inserciones'][] = array('fila' => $i, 'variedad' => $variedad, 'fecha_siembra' => $fecha_siembra, 'casa_id' => $casa_id, 'raiz' => $raiz);
-
-		}
 	}
 
-		$sqlnc = "DELETE FROM program WHERE ncamas<1 ";
-		//eliminar las camas que no aportan
-		//$conexion->query($sqlnc);
-		//actualizar columnas que dependen de la tabla de temporadas
-		$sqlUPD="UPDATE program SET ";//fecha_pico=(SELECT s.fecha_pico from seasons as s where s.nombre=temporada_obj)";
-		//$sqlUPD=$sqlUPD.",ciclo=(SELECT ciclo from varieties WHERE `variedad`=varieties.nombre group by 1)";
-		//$sqlUPD=$sqlUPD.",fecha_temporada=(SELECT s.fecha_fiesta from seasons as s where s.nombre=temporada_obj)";
-		//$sqlUPD=$sqlUPD.",fecha_siembra=DATE_ADD((SELECT s.fecha_pico from seasons as s where s.nombre=temporada_obj), INTERVAL -(ciclo) WEEK)";
-		//$sqlUPD=$sqlUPD.",fecha_ensarte=DATE_ADD((SELECT s.fecha_pico from seasons as s where s.nombre=temporada_obj), INTERVAL -(ciclo+4) WEEK)";
-		//$sqlUPD=$sqlUPD.",fecha_cosecha=DATE_ADD(fecha_siembra, INTERVAL -(2) DAY)";
-		$sqlUPD=$sqlUPD."plantas=ncamas*960";
-		//$sqlUPD=$sqlUPD.",tipo=(SELECT s.tipo FROM seasons as s WHERE s.nombre=temporada_obj)";
-		//$sqlUPD=$sqlUPD.",color=(SELECT v.color FROM varieties as v WHERE v.nombre=variedad)";
+	$resumen['insertados']++;
+	$resumen['total_ncamas'] += $ncamas;
+	$resumen['total_cantidad_pedida'] += $cantidad_pedida;
+	$resumen['inserciones'][] = array(
+		'fila' => $filaCsv,
+		'programa' => $programa,
+		'variedad' => $variedad,
+		'ciclo' => $ciclo,
+		'semana' => $rawSemana,
+		'fecha_siembra' => $fecha_siembra,
+		'temporada_obj' => $temporada_obj,
+		'pico' => $pico,
+		'ncamas' => $ncamas,
+		'casa_id' => $casa_id,
+		'raiz' => $raiz,
+		'pm' => $pm,
+		'ferradica' => $ferradica,
+		'estado' => $estado,
+		'adicional' => $adicional,
+		'cantidad_pedida' => $cantidad_pedida
+	);
+}
 
-		$resultUPD=$conexion->query($sqlUPD);
-		if (!$resultUPD){
-		  die ("Query failed Update");
-	  }
-	  header('Content-Type: application/json; charset=utf-8');
-	  echo json_encode(array(
-			'archivo' => $nombrearchivo,
-			'filas_excel' => $numRows - 1,
-			'insertados' => $resumen['insertados'],
-			'actualizados' => $resumen['actualizados'],
-			'omitidos' => $resumen['omitidos'],
-			'errores' => $resumen['errores'],
-			'muestras_actualizadas' => array_slice($resumen['actualizaciones'], 0, 20),
-			'muestras_insertadas' => array_slice($resumen['inserciones'], 0, 20)
-		), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
-	  
+fclose($fh);
+if ($stmt) {
+	$stmt->close();
+}
+
+// Actualizar pico (desde program_peaks) y temporada_obj (desde seasons sumando pico semanas a fecha_siembra) solo para estado = 1
+if (!$dryRun) {
+	$sqlUPD = "
+		UPDATE program p
+		INNER JOIN program_peaks pp
+			ON pp.programa = p.programa
+		   AND UPPER(TRIM(pp.variedad)) = p.variedad
+		INNER JOIN seasons s
+			ON s.fecha_pico = DATE_ADD(p.fecha_siembra, INTERVAL pp.pico WEEK)
+		SET
+			p.pico = pp.pico,
+			p.temporada_obj = s.nombre
+		WHERE p.programa = " . intval($programaObjetivo) . "
+		  AND p.estado = 1
+	";
+	if (!$conexion->query($sqlUPD)) {
+		$resumen['errores'][] = array(
+			'fila' => 'UPDATE_FINAL',
+			'motivo' => $conexion->error
+		);
+	}
+}
+
+if (!headers_sent()) {
+	header('Content-Type: application/json; charset=utf-8');
+}
+echo json_encode(array(
+	'modo' => $resumen['modo'],
+	'archivo' => $resumen['archivo'],
+	'filas_csv' => $resumen['filas_csv'],
+	'filas_filtradas_2653_2752' => $resumen['filas_filtradas_2653_2752'],
+	'insertados' => $resumen['insertados'],
+	'actualizados' => $resumen['actualizados'],
+	'omitidos_fuera_rango' => $resumen['omitidos_fuera_rango'],
+	'fallidos' => $resumen['fallidos'],
+	'total_ncamas' => $resumen['total_ncamas'],
+	'total_cantidad_pedida' => $resumen['total_cantidad_pedida'],
+	'errores' => $resumen['errores'],
+	'muestras_insertadas' => array_slice($resumen['inserciones'], 0, 20)
+), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
 ?>

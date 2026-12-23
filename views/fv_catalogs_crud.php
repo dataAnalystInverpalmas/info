@@ -3,10 +3,10 @@
 include_once('funciones/conexion.php');
 
 $catalogos = [
-    'crud_fv_kinds'       => ['fv_kinds',            'CRUD Tipos de Florero'],
-    'crud_fv_origens'     => ['fv_origens',          'CRUD Orígenes de Florero'],
-    'crud_fv_causes'      => ['fv_causes_items',     'CRUD Causas de Florero'],
-    'crud_fv_evaluations' => ['fv_evaluation_items', 'CRUD Ítems de Evaluación'],
+    'crud_fv_kinds'       => ['fv_kinds',            'Tipos de Florero'],
+    'crud_fv_origens'     => ['fv_origens',          'Orígenes de Florero'],
+    'crud_fv_causes'      => ['fv_causes_items',     'Causas de Florero'],
+    'crud_fv_evaluations' => ['fv_evaluation_items', 'Ítems de Evaluación'],
 ];
 
 $key = (string)($_GET['report'] ?? '');

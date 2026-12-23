@@ -12,7 +12,7 @@ $variedad = isset($_GET['variedad']) && trim((string)$_GET['variedad']) !== '' ?
 $temporada = isset($_GET['temporada']) && trim((string)$_GET['temporada']) !== '' ? trim((string)$_GET['temporada']) : null;
 $producto = isset($_GET['producto']) && $_GET['producto'] !== '' ? trim((string)$_GET['producto']) : null;
 $finca = isset($_GET['finca']) && $_GET['finca'] !== '' ? trim((string)$_GET['finca']) : null;
-$bloque = isset($_GET['bloque']) && $_GET['bloque'] !== '' ? (int)$_GET['bloque'] : null;
+$bloqueRaw = isset($_GET['bloque']) && $_GET['bloque'] !== '' ? trim((string)$_GET['bloque']) : null;
 $ciclo = isset($_GET['ciclo']) && $_GET['ciclo'] !== '' ? (int)$_GET['ciclo'] : null;
 $adicional = isset($_GET['adicional']) && $_GET['adicional'] !== '' ? trim((string)$_GET['adicional']) : null;
 $color = isset($_GET['color']) && trim((string)$_GET['color']) !== '' ? trim((string)$_GET['color']) : null;
@@ -59,9 +59,13 @@ if ($finca !== null) {
     $where[] = "finca LIKE ?";
     $params[] = '%' . $finca . '%';
 }
-if ($bloque !== null) {
-    $where[] = "bloque = ?";
-    $params[] = $bloque;
+if ($bloqueRaw !== null) {
+    if (strtoupper($bloqueRaw) === 'NULL' || strtoupper($bloqueRaw) === 'SIN_BLOQUE') {
+        $where[] = "bloque IS NULL";
+    } else {
+        $where[] = "bloque = ?";
+        $params[] = (int)$bloqueRaw;
+    }
 }
 if ($ciclo !== null) {
     $where[] = "ciclo = ?";

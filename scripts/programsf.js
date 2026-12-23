@@ -149,7 +149,9 @@ $(document).ready(function(){
 
             var $b = $('#ff_bloque');
             var selb = $b.val();
-            $b.empty().append($('<option>').attr('value','').text('Todos'));
+            $b.empty()
+              .append($('<option>').attr('value','').text('Todos'))
+              .append($('<option>').attr('value','SIN_BLOQUE').text('Sin bloque'));
             if(res.bloques && res.bloques.length){
                 res.bloques.forEach(function(v){ $b.append($('<option>').attr('value',v).text(v)); });
             }
@@ -306,5 +308,76 @@ $(document).ready(function(){
             if(res.success){ table.ajax.reload(null,false); }
             else { alert(res.message || 'Error al eliminar'); }
         }, 'json');
+    });
+
+    function runMountFromProgram(executeReal){
+        var payload = {
+            programa: $('#mpf_programa').val() || '',
+            estado: $('#mpf_estado').val() || '1',
+            fecha_inicio: $('#mpf_fecha_inicio').val() || '',
+            fecha_fin: $('#mpf_fecha_fin').val() || '',
+            finca: $('#mpf_finca').val() || '',
+            bloque: $('#mpf_bloque').val() || '',
+            reemplazar: $('#mpf_reemplazar').is(':checked') ? 1 : 0,
+            execute: executeReal ? 1 : 0
+        };
+
+        var $box = $('#mpf_preview_box');
+        $box.show().html('<div class="text-muted">Procesando consulta...</div>');
+
+        $.post('../ajax/programf_mount_from_program.php', payload, function(res){
+            if(!res || !res.success){
+                $box.html('<div class="text-danger font-weight-bold">Error: ' + ((res && res.message) ? res.message : 'Respuesta inválida') + '</div>');
+                return;
+            }
+            var badgeClass = executeReal ? 'badge-success' : 'badge-info';
+            var html = '<div class="d-flex justify-content-between align-items-center mb-2">'
+                     + '<strong>Resultado (' + res.modo + ')</strong>'
+                     + '<span class="badge ' + badgeClass + ' px-2 py-1">' + res.insertados + ' registros ' + (executeReal ? 'insertados' : 'por insertar') + '</span>'
+                     + '</div>'
+                     + '<div class="row">'
+                     + '<div class="col-sm-6"><strong>Filas origen en Program:</strong> ' + res.filas_origen_program + '</div>'
+                     + '<div class="col-sm-6"><strong>Grupos consolidados:</strong> ' + res.grupos_consolidados + '</div>'
+                     + '<div class="col-sm-6"><strong>Total Camas (ncamas):</strong> ' + res.total_ncamas + '</div>'
+                     + '<div class="col-sm-6"><strong>Total Plantas:</strong> ' + Number(res.total_plantas).toLocaleString('es-CO') + '</div>'
+                     + '<div class="col-sm-6"><strong>Existentes en destino:</strong> ' + res.existentes_en_destino + '</div>'
+                     + '<div class="col-sm-6"><strong>Omitidos / Eliminados:</strong> ' + res.omitidos_existentes + ' / ' + res.eliminados_previos + '</div>'
+                     + '</div>';
+            $box.html(html);
+
+            if(executeReal){
+                var progMounted = $('#mpf_programa').val();
+                if(progMounted && $('#ff_programa option[value="' + progMounted + '"]').length === 0){
+                    $('#ff_programa').append($('<option>').attr('value', progMounted).text(progMounted));
+                }
+                reloadCombos();
+                table.ajax.reload(null, false);
+            }
+        }, 'json').fail(function(xhr){
+            var txt = xhr && xhr.responseText ? xhr.responseText : 'Error de red';
+            $box.html('<div class="text-danger font-weight-bold">Error en la petición: ' + txt + '</div>');
+        });
+    }
+
+    $('#btnMountFromProgram').on('click', function(){
+        $('#mpf_preview_box').hide().empty();
+        $('#mountProgramfModal').modal('show');
+        runMountFromProgram(false);
+    });
+
+    $('#btnPreviewMountProgramf').on('click', function(){
+        runMountFromProgram(false);
+    });
+
+    $('#btnExecuteMountProgramf').on('click', function(){
+        var prog = $('#mpf_programa').val() || '2027';
+        var ffin = $('#mpf_fecha_fin').val() || '';
+        var finca = $('#mpf_finca').val() || 'INVERPALMAS';
+        var blq = $('#mpf_bloque').val();
+        var blqTxt = (blq === '' || blq === null) ? 'SIN BLOQUE (NULL)' : blq;
+        if(!confirm('¿Confirmas montar en programf los datos consolidados de programa=' + prog + ' hasta ' + ffin + ' en finca ' + finca + ' (' + blqTxt + ')?')){
+            return;
+        }
+        runMountFromProgram(true);
     });
 });

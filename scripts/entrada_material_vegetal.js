@@ -102,6 +102,7 @@ $(document).ready(function () {
     --------------------------------------------------------------- */
     var tableEmv = $('#tableEmv').DataTable({
         processing: true,
+        order: [[0, 'desc']],
         ajax: {
             url: 'ajax/crud_emv.php',
             type: 'POST',
@@ -124,6 +125,18 @@ $(document).ready(function () {
             { data: 'remision', title: 'Remisión' },
             { data: 'destino', title: 'Destino' },
             { data: 'material', title: 'Material' },
+            {
+                data: 'bd_esquejes',
+                title: 'bd_esquejes',
+                className: 'text-center',
+                render: function (d, t, row) {
+                    if (t === 'display') {
+                        var checked = parseInt(d, 10) === 1 ? 'checked' : '';
+                        return '<input type="checkbox" class="crud-checkbox chkEmvBdEsquejes" data-id="' + row.id + '" style="width:14px;height:14px;" ' + checked + ' title="bd_esquejes">';
+                    }
+                    return parseInt(d, 10) === 1 ? 1 : 0;
+                }
+            },
             {
                 data: null,
                 title: 'Acciones',
@@ -232,6 +245,7 @@ $(document).ready(function () {
         opcionEmv = '1';
         $('#formEmv')[0].reset();
         $('#emv_id').val('');
+        $('#emv_bd_esquejes').prop('checked', false);
         abrirModalCRUD('Nueva Entrada de Material Vegetal', 'bg-info');
     });
 
@@ -250,7 +264,8 @@ $(document).ready(function () {
                 proveedor: $('#emv_proveedor').val(),
                 remision: $('#emv_remision').val(),
                 destino: $('#emv_destino').val(),
-                material: $('#emv_material').val()
+                material: $('#emv_material').val(),
+                bd_esquejes: $('#emv_bd_esquejes').is(':checked') ? 1 : 0
             },
             success: function (data) {
                 tableEmv.ajax.reload(null, false);
@@ -290,7 +305,18 @@ $(document).ready(function () {
         $('#emv_remision').val(row.remision);
         $('#emv_destino').val(row.destino_id);
         $('#emv_material').val(row.material);
+        $('#emv_bd_esquejes').prop('checked', parseInt(row.bd_esquejes, 10) === 1);
         abrirModalCRUD('Editar Entrada #' + row.id, 'bg-warning');
+    });
+
+    /* Cambio rápido de bd_esquejes desde la tabla */
+    $(document).on('change', '.chkEmvBdEsquejes', function () {
+        var id = $(this).data('id');
+        var val = $(this).is(':checked') ? 1 : 0;
+        var tr = $(this).closest('tr');
+        var row = tableEmv.row(tr).data();
+        if (row) row.bd_esquejes = val;
+        $.post('ajax/crud_emv.php', { opcion: '9', id: id, bd_esquejes: val }, null, 'json');
     });
 
     /* Borrar */
@@ -494,6 +520,7 @@ $(document).ready(function () {
         } else {
             tableDetalles = $('#tableEmvDetalles').DataTable({
                 processing: true,
+                order: [[0, 'desc']],
                 ajax: {
                     url: 'ajax/crud_emv.php',
                     type: 'POST',

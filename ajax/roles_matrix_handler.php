@@ -9,15 +9,15 @@ $action = trim($_REQUEST['action'] ?? 'get');
 // Definición canónica de módulos del sistema agrupados
 $modules = [
     'Tablas y Catálogos' => [
-        ['dir' => 'views/arrangements_crud.php', 'name' => 'CRUD Arrangements', 'alias' => 'tables/arrangements.php'],
-        ['dir' => 'views/arrangement_crud.php',  'name' => 'CRUD Arrangement', 'alias' => 'tables/arrangements.php'],
-        ['dir' => 'views/breeders_crud.php',     'name' => 'CRUD Breeders'],
-        ['dir' => 'views/supplies_crud.php',     'name' => 'CRUD Supplies'],
-        ['dir' => 'views/varieties_crud.php',    'name' => 'CRUD Varieties'],
-        ['dir' => 'views/seasons_crud.php',      'name' => 'CRUD Seasons'],
-        ['dir' => 'views/greenhouses_crud.php',  'name' => 'CRUD Greenhouses'],
-        ['dir' => 'views/tika_calendario.php',   'name' => 'CRUD Calendario Tika'],
-        ['dir' => 'views/fv_catalogs_crud.php',  'name' => 'CRUD Catálogos Floreros (Tipos, Causas, etc.)'],
+        ['dir' => 'views/arrangements_crud.php', 'name' => 'Configuración de Aplicaciones', 'alias' => 'tables/arrangements.php'],
+        ['dir' => 'views/arrangement_crud.php',  'name' => 'Tipos de Aplicación', 'alias' => 'tables/arrangements.php'],
+        ['dir' => 'views/breeders_crud.php',     'name' => 'Casas Comerciales'],
+        ['dir' => 'views/supplies_crud.php',     'name' => 'Insumos'],
+        ['dir' => 'views/varieties_crud.php',    'name' => 'Variedades'],
+        ['dir' => 'views/seasons_crud.php',      'name' => 'Temporadas'],
+        ['dir' => 'views/greenhouses_crud.php',  'name' => 'Invernaderos'],
+        ['dir' => 'views/tika_calendario.php',   'name' => 'Calendario Tika'],
+        ['dir' => 'views/fv_catalogs_crud.php',  'name' => 'Catálogos de Floreros (Tipos, Orígenes, Causas, Evaluación)'],
     ],
     'Cultivo' => [
         ['dir' => 'views/formBautizo.php',          'name' => 'Hoja de Bautizo Clavel'],
@@ -31,24 +31,29 @@ $modules = [
         ['dir' => 'views/entrada_material_vegetal.php', 'name' => 'Entrada Material Vegetal'],
         ['dir' => 'views/programs.php',                 'name' => 'Editar Programa Siembras'],
         ['dir' => 'views/programsf.php',                'name' => 'Editar Programa por Finca'],
+        ['dir' => 'views/plano_reemplazos.php',         'name' => 'Plano de Reemplazos'],
         ['dir' => 'tables/viewReportsP.php',            'name' => 'Informes de Propagación y Siembras'],
         ['dir' => 'views/print.php',                    'name' => 'Programa de Siembras (Imprimir)'],
         ['dir' => 'views/growroot.php',                 'name' => 'Programa de Ensartes (Imprimir)'],
     ],
     'Power BI' => [
-        ['dir' => 'views/report_pb_pto_vs_real.php', 'name' => 'Plano de Siembras'],
-        ['dir' => 'views/report_pb_clavel.php',      'name' => 'Informe de Clavel por Picos'],
-        ['dir' => 'views/report_pb_curvas.php',      'name' => 'Proyecciones Real - Quipus - Inver'],
-        ['dir' => 'views/report_pb_nacional.php',    'name' => 'Causas Nacional'],
-        ['dir' => 'views/report_pb_compara_prod.php','name' => 'Compara Producción'],
+        ['dir' => 'views/report_pb_plano_siembras.php', 'name' => 'Plano de Siembras', 'alias' => 'views/report_pb_pto_vs_real.php'],
+        ['dir' => 'views/report_pb_clavel.php',         'name' => 'Informe de Clavel por Picos'],
+        ['dir' => 'views/report_pb_curvas.php',         'name' => 'Proyecciones Real - Quipus - Inver'],
+        ['dir' => 'views/report_pb_nacional.php',       'name' => 'Causas Nacional'],
+        ['dir' => 'views/report_pb_compara_prod.php',   'name' => 'Compara Producción'],
     ],
     'Reportes de Producción' => [
         ['dir' => 'views/reportes_dashboard.php',      'name' => 'Reporte Sembrado'],
         ['dir' => 'views/reporte_comparativo.php',      'name' => 'Teórico vs Real Siembras'],
+        ['dir' => 'views/reporte_cruce_esquejes.php',   'name' => 'Cruce Esquejes (Programado vs Maquila vs Sembrado)'],
         ['dir' => 'views/curvas_clavel_produccion.php', 'name' => 'Curvas Producción Clavel'],
         ['dir' => 'views/seguimiento_produccion.php',   'name' => 'Seguimiento de Producción'],
         ['dir' => 'views/demanda_tika.php',             'name' => 'Demanda Semanal'],
         ['dir' => 'views/compara_escenarios.php',       'name' => 'Comparar Escenarios'],
+        ['dir' => 'views/compara_pto_proy_real.php',    'name' => 'Aporte por Pico vs Demanda'],
+        ['dir' => 'views/comparador_tika.php',          'name' => 'Comparador Escenarios Tika'],
+        ['dir' => 'views/control_reemplazos.php',       'name' => 'Control de Reemplazos'],
     ],
     'Floreros y Postcosecha' => [
         ['dir' => 'views/flowervase.php',         'name' => 'Registra Floreros'],
@@ -58,11 +63,11 @@ $modules = [
         ['dir' => 'views/evaluaciones_crud.php',  'name' => 'Registra Evaluaciones', 'alias' => 'views/orders.php'],
         ['dir' => 'views/report_evaluations.php', 'name' => 'Reporte Evaluaciones'],
     ],
-    'Gestión Operativa PM' => [
+    'Gestión de Proyectos' => [
         ['dir' => 'views/gestion_dashboard.php', 'name' => 'Centro de Gestión'],
         ['dir' => 'views/proyectos.php',         'name' => 'Proyectos y Frentes', 'alias' => 'views/solicitudes_extra.php'],
         ['dir' => 'views/tareas.php',            'name' => 'Tareas Operativas'],
-        ['dir' => 'views/kanban.php',            'name' => 'Kanban de Ejecución'],
+        ['dir' => 'views/kanban.php',            'name' => 'Tablero de Ejecución'],
         ['dir' => 'views/bitacora.php',          'name' => 'Bitácora y Seguimiento'],
     ],
 ];
@@ -117,11 +122,28 @@ if ($action === 'toggle') {
         }
     } else {
         // Revocar: eliminar de roles (y posibles aliases)
-        $stmt = $conexion->prepare("DELETE FROM roles WHERE users_role = ? AND dir = ?");
-        if ($stmt) {
-            $stmt->bind_param("is", $roleId, $dir);
-            $stmt->execute();
-            $stmt->close();
+        $aliasMap = [
+            'views/arrangements_crud.php'        => 'tables/arrangements.php',
+            'views/arrangement_crud.php'         => 'tables/arrangements.php',
+            'views/evaluaciones_crud.php'        => 'views/orders.php',
+            'views/solicitudes_extra.php'        => 'views/proyectos.php',
+            'views/report_pb_plano_siembras.php' => 'views/report_pb_pto_vs_real.php',
+        ];
+        $aliasDir = $aliasMap[$dir] ?? '';
+        if ($aliasDir !== '') {
+            $stmt = $conexion->prepare("DELETE FROM roles WHERE users_role = ? AND (dir = ? OR dir = ?)");
+            if ($stmt) {
+                $stmt->bind_param("iss", $roleId, $dir, $aliasDir);
+                $stmt->execute();
+                $stmt->close();
+            }
+        } else {
+            $stmt = $conexion->prepare("DELETE FROM roles WHERE users_role = ? AND dir = ?");
+            if ($stmt) {
+                $stmt->bind_param("is", $roleId, $dir);
+                $stmt->execute();
+                $stmt->close();
+            }
         }
     }
 

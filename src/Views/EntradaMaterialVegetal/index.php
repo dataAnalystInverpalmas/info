@@ -49,6 +49,19 @@
         font-weight: 600;
         border: none;
     }
+
+    .form-row {
+        display: flex;
+        flex-wrap: wrap;
+        margin-right: -5px;
+        margin-left: -5px;
+    }
+
+    .form-row > .col,
+    .form-row > [class*="col-"] {
+        padding-right: 5px;
+        padding-left: 5px;
+    }
 </style>
 
 <div class="container-fluid" style="padding-top:6px;">
@@ -150,6 +163,7 @@
                                     <th>Remisión</th>
                                     <th>Destino</th>
                                     <th>Material</th>
+                                    <th class="text-center">bd_esquejes</th>
                                     <th class="text-center">Acciones</th>
                                 </tr>
                             </thead>
@@ -273,7 +287,7 @@
             <form id="formEmv">
                 <div class="modal-body">
                     <input type="hidden" id="emv_id">
-                    <div class="form-row">
+                    <div class="row g-2 mb-2">
                         <div class="form-group col-sm-6">
                             <label class="form-label font-weight-bold small text-dark" for="emv_fecha">Fecha</label>
                             <input type="date" class="form-control" id="emv_fecha" required>
@@ -283,13 +297,13 @@
                             <input type="text" class="form-control" id="emv_maquila" maxlength="4" pattern="\d{1,4}" placeholder="0000" required>
                         </div>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group mb-2">
                         <label class="form-label font-weight-bold small text-dark" for="emv_proveedor">Proveedor</label>
                         <select id="emv_proveedor" class="form-control" required>
                             <option value="">— seleccione —</option>
                         </select>
                     </div>
-                    <div class="form-row">
+                    <div class="row g-2 mb-2">
                         <div class="form-group col-sm-6">
                             <label class="form-label font-weight-bold small text-dark" for="emv_remision">Remisión</label>
                             <input type="text" class="form-control" id="emv_remision" placeholder="Número de remisión">
@@ -301,13 +315,19 @@
                             </select>
                         </div>
                     </div>
-                    <div class="form-group">
-                        <label class="form-label font-weight-bold small text-dark" for="emv_material">Material</label>
-                        <select id="emv_material" class="form-control" required>
-                            <option value="">— seleccione —</option>
-                            <option value="Esqueje">Esqueje</option>
-                            <option value="Planta madre">Planta madre</option>
-                        </select>
+                    <div class="row g-2 align-items-end">
+                        <div class="form-group col-sm-8">
+                            <label class="form-label font-weight-bold small text-dark" for="emv_material">Material</label>
+                            <select id="emv_material" class="form-control" required>
+                                <option value="">— seleccione —</option>
+                                <option value="Esqueje">Esqueje</option>
+                                <option value="Planta madre">Planta madre</option>
+                            </select>
+                        </div>
+                        <div class="form-group col-sm-4 d-flex align-items-center" style="padding-bottom: 8px;">
+                            <input class="crud-checkbox" type="checkbox" id="emv_bd_esquejes" style="width:14px;height:14px;margin-right:6px;">
+                            <label class="small font-weight-bold text-dark mb-0" for="emv_bd_esquejes" style="cursor:pointer;">bd_esquejes</label>
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -354,62 +374,66 @@
                             <strong class="text-dark small"><span class="material-icons align-middle mr-1 text-brand-green" style="font-size: 1rem;">add_circle</span> Agregar Detalle de Variedad</strong>
                         </div>
                         <div class="card-body p-3">
-                            <div class="form-row">
-                                <div class="form-group col-sm-3 mb-2">
+                            <div class="row g-2 align-items-end mb-2">
+                                <div class="form-group col-md-3">
                                     <label class="small font-weight-bold text-muted mb-1" for="det_filtro_flor">Flor (filtro)</label>
                                     <select class="form-control form-control-sm" id="det_filtro_flor">
                                         <option value="">— todas —</option>
                                     </select>
                                 </div>
-                                <div class="form-group col-sm-5 mb-2">
+                                <div class="form-group col-md-3">
+                                    <label class="small font-weight-bold text-muted mb-1" for="det_variedad_busca">Buscar variedad</label>
+                                    <input type="text" class="form-control form-control-sm" id="det_variedad_busca" placeholder="Filtrar variedad..." autocomplete="off">
+                                </div>
+                                <div class="form-group col-md-4">
                                     <label class="small font-weight-bold text-muted mb-1" for="det_variedad">Variedad</label>
-                                    <input type="text" class="form-control form-control-sm mb-1" id="det_variedad_busca" placeholder="Buscar variedad..." autocomplete="off">
                                     <select class="form-control form-control-sm" id="det_variedad" required size="1">
                                         <option value="">— seleccione —</option>
                                     </select>
                                 </div>
-                                <div class="form-group col-sm-2 mb-2">
-                                    <label class="small font-weight-bold text-muted mb-1" for="det_cantidad_recibida">Cant. Recibida</label>
-                                    <input type="number" class="form-control form-control-sm font-weight-bold text-brand-green" id="det_cantidad_recibida" readonly tabindex="-1" placeholder="0" style="background:#e6f4f1;">
-                                </div>
-                                <div class="form-group col-sm-2 mb-2">
-                                    <label class="small font-weight-bold text-muted mb-1">Tipo de entrega</label>
-                                    <div class="custom-control custom-checkbox mt-1">
-                                        <input class="custom-control-input crud-checkbox" type="checkbox" id="det_raiz">
-                                        <label class="custom-control-label small font-weight-bold text-dark" for="det_raiz">Con raíz</label>
-                                    </div>
+                                <div class="form-group col-md-2 d-flex align-items-center" style="padding-bottom: 6px;">
+                                    <input class="crud-checkbox" type="checkbox" id="det_raiz" style="width:15px;height:15px;margin-right:6px;">
+                                    <label class="small font-weight-bold text-dark mb-0" for="det_raiz" style="cursor:pointer;">Con raíz</label>
                                 </div>
                             </div>
-                            <div class="form-row">
-                                <div class="form-group col mb-2">
+                            <div class="row g-2 align-items-end mb-2">
+                                <div class="form-group col-6 col-md-2">
                                     <label class="small font-weight-bold text-muted mb-1" for="det_facturado">Facturado</label>
                                     <input type="number" class="form-control form-control-sm emv-suma" id="det_facturado" min="0" value="0">
                                 </div>
-                                <div class="form-group col mb-2">
+                                <div class="form-group col-6 col-md-2">
                                     <label class="small font-weight-bold text-muted mb-1" for="det_reposicion">Reposición</label>
                                     <input type="number" class="form-control form-control-sm emv-suma" id="det_reposicion" min="0" value="0">
                                 </div>
-                                <div class="form-group col mb-2">
+                                <div class="form-group col-6 col-md-2">
                                     <label class="small font-weight-bold text-muted mb-1" for="det_excedente">Excedente</label>
                                     <input type="number" class="form-control form-control-sm emv-suma" id="det_excedente" min="0" value="0">
                                 </div>
-                                <div class="form-group col mb-2">
+                                <div class="form-group col-6 col-md-2">
                                     <label class="small font-weight-bold text-muted mb-1" for="det_obsequio">Obsequio</label>
                                     <input type="number" class="form-control form-control-sm emv-suma" id="det_obsequio" min="0" value="0">
                                 </div>
-                                <div class="form-group col mb-2">
+                                <div class="form-group col-6 col-md-2">
                                     <label class="small font-weight-bold text-muted mb-1" for="det_adicional">Adicional</label>
                                     <input type="number" class="form-control form-control-sm emv-suma" id="det_adicional" min="0" value="0">
                                 </div>
+                                <div class="form-group col-6 col-md-2">
+                                    <label class="small font-weight-bold text-muted mb-1" for="det_cantidad_recibida">Cant. Recibida</label>
+                                    <input type="number" class="form-control form-control-sm font-weight-bold text-brand-green" id="det_cantidad_recibida" readonly tabindex="-1" placeholder="0" style="background:#e6f4f1;">
+                                </div>
                             </div>
-                            <div class="form-group mb-3">
-                                <label class="small font-weight-bold text-muted mb-1" for="det_observacion">Observación</label>
-                                <input type="text" class="form-control form-control-sm" id="det_observacion" placeholder="Observación (opcional)">
+                            <div class="row g-2 align-items-end">
+                                <div class="form-group col-md-9">
+                                    <label class="small font-weight-bold text-muted mb-1" for="det_observacion">Observación</label>
+                                    <input type="text" class="form-control form-control-sm" id="det_observacion" placeholder="Observación (opcional)">
+                                </div>
+                                <div class="form-group col-md-3">
+                                    <button type="submit" class="btn btn-brand-green btn-sm btn-block w-100 py-1 font-weight-bold" style="height: 31px;">
+                                        <span class="material-icons align-middle mr-1" style="font-size: 1rem;">add_circle</span>
+                                        Agregar Detalle
+                                    </button>
+                                </div>
                             </div>
-                            <button type="submit" class="btn btn-brand-green btn-block py-2 font-weight-bold">
-                                <span class="material-icons align-middle mr-1" style="font-size: 1.1rem;">add_circle</span>
-                                Agregar Detalle
-                            </button>
                         </div>
                     </div>
                 </form>
